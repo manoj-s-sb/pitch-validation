@@ -312,6 +312,10 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
                     }}
                     onClick={() => handleSelectBall(ball.index)}
                   >
+                    <span className="cfg-corner tl" />
+                    <span className="cfg-corner tr" />
+                    <span className="cfg-corner bl" />
+                    <span className="cfg-corner br" />
                     <span className="ball-num">{String(ball.ballId)}</span>
                     <div className="ball-tooltip">Ball #{String(ball.ballId)} (Config)</div>
                   </div>
@@ -344,6 +348,10 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
                 top: `${balls[0].y}%`,
               }}
             >
+              <span className="cfg-corner tl" />
+              <span className="cfg-corner tr" />
+              <span className="cfg-corner bl" />
+              <span className="cfg-corner br" />
               <span className="ball-num">C</span>
               <div className="ball-tooltip">Config (Set)</div>
             </div>
