@@ -401,6 +401,34 @@
   color: #fff;
   box-shadow: var(--shadow-sm);
 }
+.video-toggle {
+  display: inline-flex;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 10px;
+  background: var(--surface2-solid, var(--surface2));
+  border: 1px solid var(--border-solid);
+}
+.video-toggle-btn {
+  padding: 5px 16px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.video-toggle-btn:hover {
+  color: var(--text);
+}
+.video-toggle-btn.active {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
 .scoreboard-fallback {
   background: var(--surface2-solid, var(--surface2));
   color: var(--text);

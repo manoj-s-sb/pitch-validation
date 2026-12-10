@@ -433,12 +433,20 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
 }
 
 function BallDetail({ ball, colIdx, scoringEntry }) {
+  const [videoMode, setVideoMode] = useState('video'); // 'video' | '3d'
+
   const releaseSpd = parseFloat(ball.releaseSpeed) * 1.05;
   const spdVal = !isNaN(releaseSpd) ? Math.round(releaseSpd) : '-';
   const pitchSpd = parseFloat(ball.speed);
   const pitchSpdVal = !isNaN(pitchSpd) ? Math.round(pitchSpd) : '-';
 
   const isRPM = (label) => label === 'L-RPM' || label === 'R-RPM';
+
+  // The ball video lives in the ball's folder (…/<ball>/orig_right.mp4); the 3D
+  // trajectory render is trajectory.mp4 in that same folder.
+  const baseVideo = ball.videoUrl ? ball.videoUrl.trim() : '';
+  const trajUrl = baseVideo ? baseVideo.replace(/[^/]+$/, 'trajectory.mp4') : '';
+  const activeUrl = videoMode === '3d' ? trajUrl : baseVideo;
 
   const handleCopyUrl = (url) => {
     navigator.clipboard.writeText(url).then(() => {
@@ -614,8 +622,11 @@ function BallDetail({ ball, colIdx, scoringEntry }) {
       {(() => {
         const inswingCol = findCol(colIdx, 'inSwing', 'Inswing', 'INSWING', 'inswing');
         const deviationCol = findCol(colIdx, 'deviation', 'Deviation', 'DEVIATION');
+        const swingTurnCol = findCol(colIdx, 'Swing/Turn', 'SwingTurn', 'Swing Turn');
         const inswingVal = inswingCol !== undefined ? ball.row[inswingCol] : undefined;
         const deviationVal = deviationCol !== undefined ? ball.row[deviationCol] : undefined;
+        const swingTurnVal = swingTurnCol !== undefined ? String(ball.row[swingTurnCol] ?? '').trim() : '';
+        const swingTurnNum = parseFloat(swingTurnVal);
         const showInswing = inswingVal !== undefined && String(inswingVal).trim() !== '';
         const showDeviation = deviationVal !== undefined && String(deviationVal).trim() !== '';
         if (!showInswing && !showDeviation) return null;
@@ -635,6 +646,12 @@ function BallDetail({ ball, colIdx, scoringEntry }) {
                   <div className="label">Deviation</div>
                   <div className="value" style={{ fontSize: 15, color: swingColor(deviationVal) }}>
                     {swingText(deviationVal, 'deviation')}
+                    {!isNaN(swingTurnNum) && (
+                      <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--text-dim)' }}>
+                        {' '}
+                        (Swing/Turn {swingTurnNum} deg)
+                      </span>
+                    )}
                   </div>
                 </div>
               )}
@@ -643,13 +660,31 @@ function BallDetail({ ball, colIdx, scoringEntry }) {
         );
       })()}
 
-      {/* Video */}
+      {/* Video / 3D trajectory */}
       <div className="pitch-detail-section">
-        <h4>Video</h4>
-        {ball.videoUrl && ball.videoUrl.trim() ? (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <h4 style={{ margin: 0 }}>{videoMode === '3d' ? '3D Trajectory' : 'Video'}</h4>
+          {baseVideo && (
+            <div className="video-toggle">
+              <button
+                className={`video-toggle-btn ${videoMode === 'video' ? 'active' : ''}`}
+                onClick={() => setVideoMode('video')}
+              >
+                Video
+              </button>
+              <button
+                className={`video-toggle-btn ${videoMode === '3d' ? 'active' : ''}`}
+                onClick={() => setVideoMode('3d')}
+              >
+                3D
+              </button>
+            </div>
+          )}
+        </div>
+        {baseVideo ? (
           <>
-            <div className="pitch-video-wrap">
-              <video controls src={ball.videoUrl.trim()} style={{ width: '100%', maxHeight: 280 }} />
+            <div className="pitch-video-wrap" style={{ marginTop: 10 }}>
+              <video key={activeUrl} controls src={activeUrl} style={{ width: '100%', maxHeight: 280 }} />
             </div>
             <div
               style={{
@@ -663,8 +698,8 @@ function BallDetail({ ball, colIdx, scoringEntry }) {
                 padding: '8px 12px',
                 cursor: 'pointer',
               }}
-              onClick={() => handleCopyUrl(ball.videoUrl.trim())}
-              title="Click to copy video URL"
+              onClick={() => handleCopyUrl(activeUrl)}
+              title="Click to copy URL"
             >
               <Link size={14} style={{ color: 'var(--text-dim)', flexShrink: 0 }} />
               <span
@@ -677,7 +712,7 @@ function BallDetail({ ball, colIdx, scoringEntry }) {
                   whiteSpace: 'nowrap',
                 }}
               >
-                {ball.videoUrl.trim()}
+                {activeUrl}
               </span>
               <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--accent)', flexShrink: 0 }}>
                 Click to copy

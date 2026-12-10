@@ -39,6 +39,26 @@ export function parseListingDate(dmy, hms) {
   return Date.UTC(year, month, day, hh, mm, ss);
 }
 
+// Listing timestamps are UTC; render them in IST (Asia/Kolkata, UTC+5:30).
+export function formatIST(ts) {
+  if (isNaN(ts)) return '';
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date(ts));
+  const p = {};
+  parts.forEach((x) => {
+    p[x.type] = x.value;
+  });
+  if (!p.day) return '';
+  return `${p.day}-${p.month}-${p.year} ${p.hour}:${p.minute} IST`;
+}
+
 export function escapeHtml(str) {
   const div = document.createElement('div');
   div.textContent = str;
@@ -69,8 +89,8 @@ export function parseDirectoryListing(html) {
     let ts = NaN;
     const dateMatch = trailing.match(/(\d{1,2}-[A-Za-z]{3}-\d{4})\s+(\d{1,2}:\d{2}(?::\d{2})?)/);
     if (dateMatch) {
-      date = `${dateMatch[1]} ${dateMatch[2]}`;
       ts = parseListingDate(dateMatch[1], dateMatch[2]);
+      date = formatIST(ts) || `${dateMatch[1]} ${dateMatch[2]}`;
     }
 
     let size = '';
