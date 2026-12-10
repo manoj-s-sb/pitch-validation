@@ -73,8 +73,33 @@ function RunBadge({ runs, out }) {
   );
 }
 
-function Scoreboard({ summary }) {
-  if (!summary) return null;
+function Scoreboard({ summary, fallbackBalls }) {
+  // No scoring_stats.csv for this session — show balls count only (from stats.csv).
+  if (!summary) {
+    if (!fallbackBalls) return null;
+    const overs = `${Math.floor(fallbackBalls / 6)}.${fallbackBalls % 6}`;
+    return (
+      <div className="scoreboard scoreboard-fallback">
+        <div className="scoreboard-main">
+          <div className="scoreboard-score">
+            —<span className="scoreboard-slash">/</span>—
+          </div>
+          <div className="scoreboard-overs">{overs} ov</div>
+        </div>
+        <div className="scoreboard-chips">
+          <div className="score-chip">
+            <span className="score-chip-val">{fallbackBalls}</span>
+            <span className="score-chip-lbl">Balls</span>
+          </div>
+          <div className="score-chip" style={{ alignItems: 'center' }}>
+            <span className="score-chip-lbl" style={{ textTransform: 'none', fontSize: 11 }}>
+              No scoring_stats.csv
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
   const { balls, totalRuns, wickets, fours, sixes, dots, runRate } = summary;
   const overs = `${Math.floor(balls / 6)}.${balls % 6}`;
   return (
@@ -190,8 +215,14 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
   }, [csvText]);
 
   useEffect(() => {
-    setScoring(parseScoringStats(scoringCsvText));
-  }, [scoringCsvText]);
+    // Prefer a dedicated scoring_stats.csv; otherwise read scoring embedded in stats.csv.
+    let s = parseScoringStats(scoringCsvText);
+    if (!s.summary) {
+      const fromStats = parseScoringStats(csvText);
+      if (fromStats.summary) s = fromStats;
+    }
+    setScoring(s);
+  }, [scoringCsvText, csvText]);
 
   const { balls, colIdx } = pitchData;
 
@@ -354,7 +385,7 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
 
       {/* RIGHT: Ball selector + detail */}
       <div className="pitch-detail-panel">
-        <Scoreboard summary={scoring.summary} />
+        <Scoreboard summary={scoring.summary} fallbackBalls={balls.length} />
         <div className="ball-selector">
           <button className={`ball-selector-btn ${showAll ? 'active' : ''}`} onClick={handleSelectAll}>
             <span

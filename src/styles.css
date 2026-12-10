@@ -443,6 +443,12 @@ body {
   font-weight: 600;
   opacity: 0.85;
 }
+.file-item .score-badge.fallback {
+  background: var(--surface2);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
 .file-list.list .file-item .score-badge {
   margin-bottom: 0;
   margin-left: auto;

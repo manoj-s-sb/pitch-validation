@@ -77,8 +77,10 @@ export function parsePitchBalls(csvText) {
   return { balls, colIdx };
 }
 
-// Parse scoring_stats.csv (cricket outcome per ball) into a per-ball lookup + summary.
-// Joins to stats.csv on "Ball Number" <-> "Ball ID".
+// Parse cricket scoring (runs/wickets per ball) into a per-ball lookup + summary.
+// Works on a dedicated scoring_stats.csv (keyed by "Ball Number") OR on a stats.csv
+// that embeds the scoring columns (keyed by "Ball ID"). Header match is case-insensitive.
+// Returns an empty result when there is no "Runs" column, so callers can fall back.
 export function parseScoringStats(csvText) {
   const empty = { byBall: {}, summary: null };
   if (!csvText || typeof csvText !== 'string') return empty;
@@ -86,16 +88,33 @@ export function parseScoringStats(csvText) {
   const rows = parseCSV(csvText);
   if (rows.length < 2) return empty;
 
-  const headers = rows[0].map((h) => h.trim());
-  const idx = {};
-  headers.forEach((h, i) => {
-    idx[h] = i;
+  const lower = {};
+  rows[0].forEach((h, i) => {
+    lower[h.trim().toLowerCase()] = i;
   });
-
-  const get = (row, name) => {
-    const i = idx[name];
-    return i !== undefined ? (row[i] ?? '').trim() : '';
+  const colOf = (...names) => {
+    for (const n of names) {
+      const i = lower[n.toLowerCase()];
+      if (i !== undefined) return i;
+    }
+    return undefined;
   };
+
+  const ballCol = colOf('Ball Number', 'Ball ID');
+  const runsCol = colOf('Runs');
+  // No ball id or no runs column → this CSV carries no usable score.
+  if (ballCol === undefined || runsCol === undefined) return empty;
+
+  const wicketCol = colOf('Wicket');
+  const dismissalCol = colOf('Dismissal');
+  const fielderCol = colOf('Fielder');
+  const directionCol = colOf('Ball Direction');
+  const travelCol = colOf('Ball Travel (m)', 'Ball Travel');
+  const maxHeightCol = colOf('Max Height (m)', 'Max Height');
+  const bouncedCol = colOf('Bounced');
+  const scoringCheckCol = colOf('Scoring Check');
+
+  const cell = (row, i) => (i !== undefined ? (row[i] ?? '').trim() : '');
 
   const isWicket = (wicketVal, dismissalVal) => {
     const w = (wicketVal || '').toLowerCase();
@@ -113,13 +132,13 @@ export function parseScoringStats(csvText) {
 
   rows.slice(1).forEach((row) => {
     if (!row || row.length === 0) return;
-    const ballNum = get(row, 'Ball Number');
+    const ballNum = cell(row, ballCol);
     if (ballNum === '') return;
 
-    const runs = parseInt(get(row, 'Runs'), 10);
+    const runs = parseInt(cell(row, runsCol), 10);
     const runsVal = isNaN(runs) ? 0 : runs;
-    const dismissal = get(row, 'Dismissal');
-    const wicketRaw = get(row, 'Wicket');
+    const dismissal = cell(row, dismissalCol);
+    const wicketRaw = cell(row, wicketCol);
     const out = isWicket(wicketRaw, dismissal);
 
     const entry = {
@@ -127,12 +146,12 @@ export function parseScoringStats(csvText) {
       runs: isNaN(runs) ? null : runs,
       out,
       dismissal,
-      fielder: get(row, 'Fielder'),
-      direction: get(row, 'Ball Direction'),
-      travel: get(row, 'Ball Travel (m)'),
-      maxHeight: get(row, 'Max Height (m)'),
-      bounced: get(row, 'Bounced'),
-      scoringCheck: get(row, 'Scoring Check'),
+      fielder: cell(row, fielderCol),
+      direction: cell(row, directionCol),
+      travel: cell(row, travelCol),
+      maxHeight: cell(row, maxHeightCol),
+      bounced: cell(row, bouncedCol),
+      scoringCheck: cell(row, scoringCheckCol),
     };
     byBall[String(ballNum)] = entry;
 

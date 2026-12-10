@@ -52,14 +52,23 @@ export default function FileList({ items, viewMode, currentPath, sessionStats = 
               <FileIcon name={item.name} isDir={item.isDir} />
             </div>
             <div className="name">{item.name}</div>
-            {score && (
-              <div className="score-badge" title={`${score.totalRuns} runs, ${score.wickets} wickets in ${score.balls} balls`}>
-                <span className="score-badge-val">
-                  {score.totalRuns}/{score.wickets}
-                </span>
-                <span className="score-badge-lbl">{score.balls} balls</span>
-              </div>
-            )}
+            {score &&
+              (score.fallback ? (
+                <div className="score-badge fallback" title={`${score.balls} balls — no scoring_stats.csv`}>
+                  <span className="score-badge-val">{score.balls}</span>
+                  <span className="score-badge-lbl">balls</span>
+                </div>
+              ) : (
+                <div
+                  className="score-badge"
+                  title={`${score.totalRuns} runs, ${score.wickets} wickets in ${score.balls} balls`}
+                >
+                  <span className="score-badge-val">
+                    {score.totalRuns}/{score.wickets}
+                  </span>
+                  <span className="score-badge-lbl">{score.balls} balls</span>
+                </div>
+              ))}
             <div className="meta-row">
               {item.date && <div className="meta">{item.date}</div>}
               {item.size && <div className="meta">{item.size}</div>}

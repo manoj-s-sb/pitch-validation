@@ -9,7 +9,7 @@ import CSVTable from './components/CSVTable';
 import PitchMapping from './components/PitchMapping';
 import BulkUpload from './components/BulkUpload';
 import { SERVER, getExt, getFileType, parseDirectoryListing } from './utils/files';
-import { parseScoringStats } from './utils/pitch';
+import { parseScoringStats, parsePitchBalls } from './utils/pitch';
 import { generateSessionReportCSV, generateBulkReportCSV, downloadCSV } from './utils/reports';
 
 const BASE_PATH = '/';
@@ -98,16 +98,36 @@ export default function App() {
     (async () => {
       const results = await Promise.all(
         sessionDirs.map(async (dir) => {
+          const base = SERVER + currentPath + dir.href;
+          // Primary: scoring_stats.csv → full runs/wickets summary
           try {
-            const resp = await axios.get(SERVER + currentPath + dir.href + 'scoring_stats.csv', {
+            const resp = await axios.get(base + 'scoring_stats.csv', {
               responseType: 'text',
               transformResponse: [(d) => d],
             });
             if (typeof resp.data === 'string' && resp.data.includes('Ball Number')) {
-              return [dir.href, parseScoringStats(resp.data).summary];
+              const summary = parseScoringStats(resp.data).summary;
+              if (summary) return [dir.href, summary];
             }
           } catch {
-            /* session has no scoring_stats.csv — tile just shows no score */
+            /* fall through to stats.csv */
+          }
+          // Fallback: no scoring_stats.csv → read scoring (or just ball count) from stats.csv
+          try {
+            const statsResp = await axios.get(base + 'stats.csv', {
+              responseType: 'text',
+              transformResponse: [(d) => d],
+            });
+            if (typeof statsResp.data === 'string' && statsResp.data.includes('Ball ID')) {
+              // stats.csv may embed Runs/Wicket columns — use them for a full score.
+              const embedded = parseScoringStats(statsResp.data).summary;
+              if (embedded) return [dir.href, embedded];
+              // Otherwise show just the number of balls bowled.
+              const { balls } = parsePitchBalls(statsResp.data);
+              if (balls.length > 0) return [dir.href, { balls: balls.length, fallback: true }];
+            }
+          } catch {
+            /* no stats.csv either — tile shows no score */
           }
           return [dir.href, null];
         }),

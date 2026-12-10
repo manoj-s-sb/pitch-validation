@@ -401,6 +401,18 @@
   color: #fff;
   box-shadow: var(--shadow-sm);
 }
+.scoreboard-fallback {
+  background: var(--surface2-solid, var(--surface2));
+  color: var(--text);
+  border: 1px solid var(--border-solid);
+}
+.scoreboard-fallback .scoreboard-overs {
+  color: var(--text-dim);
+}
+.scoreboard-fallback .score-chip {
+  background: var(--surface-solid, rgba(0, 0, 0, 0.04));
+  color: var(--text);
+}
 .scoreboard-main {
   display: flex;
   align-items: baseline;

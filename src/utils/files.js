@@ -1,4 +1,4 @@
-export const SERVER = 'http://192.168.1.111:6060';
+export const SERVER = 'http://192.168.1.86:6060';
 
 export const EXT_MAP = {
   image: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'ico', 'tiff'],
