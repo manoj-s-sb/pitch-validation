@@ -8,6 +8,87 @@ import {
   LENGTH_BANDS,
   PITCH_PARAMS,
 } from '../utils/pitch';
+import GAME_TARGETS from '../../gamePitchTargets.json';
+
+// ===== Game pitch targets (gamePitchTargets.json) =====
+const normKey = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+// CSV game name -> top-level key in gamePitchTargets.json (null if this game has no targets).
+function resolveGameKey(gameName) {
+  if (!gameName) return null;
+  const nk = normKey(gameName);
+  for (const k of Object.keys(GAME_TARGETS)) {
+    if (k === 'config') continue;
+    if (normKey(k) === nk) return k;
+  }
+  return null;
+}
+
+function nearestSpeedKey(pitches, speed) {
+  const keys = Object.keys(pitches)
+    .map(Number)
+    .filter((n) => !isNaN(n));
+  if (!keys.length) return null;
+  const s = parseFloat(speed);
+  if (isNaN(s)) return String(keys[0]);
+  let best = keys[0];
+  keys.forEach((k) => {
+    if (Math.abs(k - s) < Math.abs(best - s)) best = k;
+  });
+  return String(best);
+}
+
+// Match a CSV gate value ("Mid On", "cover", "thirdMan") to a JSON gate key.
+function lookupGate(gateMap, value) {
+  const nv = normKey(value);
+  if (!nv) return null;
+  const entries = Object.entries(gateMap);
+  for (const [k, pt] of entries) if (normKey(k) === nv) return { name: k, ...pt };
+  for (const [k, pt] of entries) {
+    const nk = normKey(k);
+    if (nk.startsWith(nv) || nv.startsWith(nk)) return { name: k, ...pt };
+  }
+  for (const [k, pt] of entries) {
+    const nk = normKey(k);
+    if (nk.includes(nv) || nv.includes(nk)) return { name: k, ...pt };
+  }
+  return null;
+}
+
+// Columns that name a target gate/zone, which differ per game:
+//   battingGates -> "Leg Gate", "Off Gate"
+//   battingAroundTheWorld -> "Called Zone"
+//   battingDartboard -> "Called Target"
+// Match names ending in "Gate" or "Target", or exactly "Called Zone".
+// ("Called Zone Start/End (deg)" are excluded — they don't end in gate/target.)
+function getGateColumns(colIdx) {
+  return Object.entries(colIdx).filter(
+    ([name]) => /\b(gate|target)$/i.test(name.trim()) || name.trim().toLowerCase() === 'called zone',
+  );
+}
+
+function gateShortLabel(colName) {
+  const n = colName.toLowerCase();
+  if (n.includes('leg')) return 'L';
+  if (n.includes('off')) return 'O';
+  return 'T';
+}
+
+// Resolve a ball's target gate markers from the game JSON (empty if none).
+function ballGateTargets(ball, gameKey, gateCols) {
+  if (!gameKey) return [];
+  const game = GAME_TARGETS[gameKey];
+  const speedKey = nearestSpeedKey(game.pitches, ball.speed);
+  const gateMap = (speedKey && game.pitches[speedKey]) || {};
+  const out = [];
+  gateCols.forEach(([name, i]) => {
+    const val = String(ball.row[i] ?? '').trim();
+    if (!val) return;
+    const g = lookupGate(gateMap, val);
+    if (g) out.push({ label: name, short: gateShortLabel(name), gate: g.name, x: g.x, y: g.y });
+  });
+  return out;
+}
 
 function showCopyToast(msg) {
   const existing = document.querySelector('.copy-toast-global');
@@ -422,6 +503,7 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
   const [showAll, setShowAll] = useState(true);
   const [pitchData, setPitchData] = useState({ balls: [], colIdx: {} });
   const [scoring, setScoring] = useState({ byBall: {}, summary: null });
+  const [pitchingMode, setPitchingMode] = useState(false);
 
   useEffect(() => {
     const data = parsePitchBalls(csvText);
@@ -442,6 +524,27 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
 
   const { balls, colIdx } = pitchData;
 
+  // Does this game have pitch targets in gamePitchTargets.json?
+  const anchorCol = findGameAnchor(colIdx);
+  let gameName = '';
+  if (anchorCol !== undefined) {
+    for (const b of balls) {
+      const v = String(b.row[anchorCol] ?? '').trim();
+      if (v) {
+        gameName = v;
+        break;
+      }
+    }
+  }
+  const gameKey = resolveGameKey(gameName);
+  const hasPitchTargets = !!gameKey;
+  const gateCols = hasPitchTargets ? getGateColumns(colIdx) : [];
+
+  // When a game with targets loads, turn pitching mode on automatically.
+  useEffect(() => {
+    setPitchingMode(hasPitchTargets);
+  }, [hasPitchTargets, csvText]);
+
   const handleSelectBall = useCallback((index) => {
     setSelectedIndex(index);
     setShowAll(false);
@@ -456,6 +559,24 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
   }
 
   const selectedBall = balls[selectedIndex];
+  const showPitchTargets = pitchingMode && hasPitchTargets;
+
+  // Gate targets to draw: selected ball's when a ball is chosen, else all distinct.
+  const selectedGateTargets = ballGateTargets(selectedBall, gameKey, gateCols);
+  const allGateTargets = [];
+  if (showPitchTargets) {
+    const seen = new Set();
+    balls.forEach((b) => {
+      ballGateTargets(b, gameKey, gateCols).forEach((t) => {
+        const k = `${t.gate}|${t.x}|${t.y}`;
+        if (!seen.has(k)) {
+          seen.add(k);
+          allGateTargets.push(t);
+        }
+      });
+    });
+  }
+  const drawnTargets = showPitchTargets ? (showAll ? allGateTargets : selectedGateTargets) : [];
 
   return (
     <div className="pitch-mapping">
@@ -517,8 +638,8 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
 
             return (
               <span key={ball.index}>
-                {/* Config dot (red) */}
-                {!isNaN(ball.x) && !isNaN(ball.y) && (
+                {/* Config dot (red) — hidden when showing game pitch targets */}
+                {!showPitchTargets && !isNaN(ball.x) && !isNaN(ball.y) && (
                   <div
                     className={`pitch-ball-dot config-ball ${isSelected ? 'selected' : ''}`}
                     style={{
@@ -555,8 +676,8 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
             );
           })}
 
-          {/* Config "C" dot for All mode */}
-          {showAll && balls.length > 0 && !isNaN(balls[0].x) && !isNaN(balls[0].y) && (
+          {/* Config "C" dot for All mode — hidden when showing game pitch targets */}
+          {!showPitchTargets && showAll && balls.length > 0 && !isNaN(balls[0].x) && !isNaN(balls[0].y) && (
             <div
               className="pitch-ball-dot config-ball selected"
               style={{
@@ -572,6 +693,24 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
               <div className="ball-tooltip">Config (Set)</div>
             </div>
           )}
+
+          {/* Game pitch target gates (from gamePitchTargets.json) */}
+          {drawnTargets.map((t, i) => (
+            <div
+              key={`${t.gate}-${i}`}
+              className="pitch-ball-dot config-ball selected pitch-target"
+              style={{ left: `${t.x / 3}%`, top: `${t.y}%` }}
+            >
+              <span className="cfg-corner tl" />
+              <span className="cfg-corner tr" />
+              <span className="cfg-corner bl" />
+              <span className="cfg-corner br" />
+              <span className="ball-num">{t.short}</span>
+              <div className="ball-tooltip">
+                {t.label}: {titleCaseChallenge(t.gate)}
+              </div>
+            </div>
+          ))}
 
           {/* Legend */}
           <div
@@ -611,6 +750,19 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
       <div className="pitch-detail-panel">
         <Scoreboard summary={scoring.summary} fallbackBalls={balls.length} />
         <ChallengeBanner info={getChallengeInfo(balls, colIdx)} />
+        {hasPitchTargets && (
+          <label className="pitch-toggle-row">
+            <span className="pitch-toggle-label">Pitching (game targets)</span>
+            <span className="switch">
+              <input
+                type="checkbox"
+                checked={pitchingMode}
+                onChange={(e) => setPitchingMode(e.target.checked)}
+              />
+              <span className="slider" />
+            </span>
+          </label>
+        )}
         <div className="ball-selector">
           <button className={`ball-selector-btn ${showAll ? 'active' : ''}`} onClick={handleSelectAll}>
             <span
@@ -649,6 +801,7 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
               ball={selectedBall}
               colIdx={colIdx}
               scoringEntry={scoring.byBall[String(selectedBall.ballId)]}
+              pitchTargets={showPitchTargets ? selectedGateTargets : null}
             />
           ) : null}
         </div>
@@ -657,8 +810,9 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
   );
 }
 
-function BallDetail({ ball, colIdx, scoringEntry }) {
+function BallDetail({ ball, colIdx, scoringEntry, pitchTargets }) {
   const [videoMode, setVideoMode] = useState('video'); // 'video' | '3d'
+  const usePitchTargets = Array.isArray(pitchTargets) && pitchTargets.length > 0;
 
   const releaseSpd = parseFloat(ball.releaseSpeed) * 1.05;
   const spdVal = !isNaN(releaseSpd) ? Math.round(releaseSpd) : '-';
@@ -687,48 +841,97 @@ function BallDetail({ ball, colIdx, scoringEntry }) {
       {/* Challenge / game outcome (from new stats.csv columns) */}
       <ChallengeBallDetail ball={ball} colIdx={colIdx} />
 
-      {/* Config (Set) */}
-      <div className="pitch-detail-section">
-        <h4 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span
-            style={{ width: 10, height: 10, borderRadius: '50%', background: '#ef4444', display: 'inline-block' }}
-          />{' '}
-          Config (Set)
-        </h4>
-        <div className="pitch-info-grid">
-          <div className="pitch-info-card">
-            <div className="label">Speed</div>
-            <div className="value speed-val">
-              {pitchSpdVal}
-              <span style={{ fontSize: 11, fontWeight: 400 }}> km/h</span>
+      {/* Config (Set) — or game Pitch Target when pitching mode is on */}
+      {usePitchTargets ? (
+        <div className="pitch-detail-section">
+          <h4 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span
+              style={{ width: 10, height: 10, borderRadius: '50%', background: '#ef4444', display: 'inline-block' }}
+            />{' '}
+            Pitch Target (Game)
+          </h4>
+          {pitchTargets.map((t, ti) => (
+            <div key={ti} style={{ marginBottom: ti < pitchTargets.length - 1 ? 12 : 0 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-dim)', marginBottom: 6 }}>
+                {t.label}: {titleCaseChallenge(t.gate)}
+              </div>
+              <div className="pitch-info-grid">
+                {ti === 0 && (
+                  <div className="pitch-info-card">
+                    <div className="label">Speed</div>
+                    <div className="value speed-val">
+                      {pitchSpdVal}
+                      <span style={{ fontSize: 11, fontWeight: 400 }}> km/h</span>
+                    </div>
+                  </div>
+                )}
+                <div className="pitch-info-card">
+                  <div className="label">Line</div>
+                  <div className="value line-val" style={{ fontSize: 14 }}>
+                    {getLineLabel(t.x)}
+                  </div>
+                </div>
+                <div className="pitch-info-card">
+                  <div className="label">Length</div>
+                  <div className="value length-val" style={{ fontSize: 14 }}>
+                    {getLengthLabel(t.y)}
+                  </div>
+                </div>
+                <div className="pitch-info-card">
+                  <div className="label">X</div>
+                  <div className="value">{t.x}</div>
+                </div>
+                <div className="pitch-info-card">
+                  <div className="label">Y</div>
+                  <div className="value">{t.y}</div>
+                </div>
+              </div>
             </div>
-          </div>
-          {!isNaN(ball.x) && (
-            <>
-              <div className="pitch-info-card">
-                <div className="label">Line</div>
-                <div className="value line-val" style={{ fontSize: 14 }}>
-                  {getLineLabel(ball.x)}
-                </div>
-              </div>
-              <div className="pitch-info-card">
-                <div className="label">Length</div>
-                <div className="value length-val" style={{ fontSize: 14 }}>
-                  {getLengthLabel(ball.y)}
-                </div>
-              </div>
-              <div className="pitch-info-card">
-                <div className="label">X</div>
-                <div className="value">{ball.x.toFixed(1)}</div>
-              </div>
-              <div className="pitch-info-card">
-                <div className="label">Y</div>
-                <div className="value">{ball.y.toFixed(1)}</div>
-              </div>
-            </>
-          )}
+          ))}
         </div>
-      </div>
+      ) : (
+        <div className="pitch-detail-section">
+          <h4 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span
+              style={{ width: 10, height: 10, borderRadius: '50%', background: '#ef4444', display: 'inline-block' }}
+            />{' '}
+            Config (Set)
+          </h4>
+          <div className="pitch-info-grid">
+            <div className="pitch-info-card">
+              <div className="label">Speed</div>
+              <div className="value speed-val">
+                {pitchSpdVal}
+                <span style={{ fontSize: 11, fontWeight: 400 }}> km/h</span>
+              </div>
+            </div>
+            {!isNaN(ball.x) && (
+              <>
+                <div className="pitch-info-card">
+                  <div className="label">Line</div>
+                  <div className="value line-val" style={{ fontSize: 14 }}>
+                    {getLineLabel(ball.x)}
+                  </div>
+                </div>
+                <div className="pitch-info-card">
+                  <div className="label">Length</div>
+                  <div className="value length-val" style={{ fontSize: 14 }}>
+                    {getLengthLabel(ball.y)}
+                  </div>
+                </div>
+                <div className="pitch-info-card">
+                  <div className="label">X</div>
+                  <div className="value">{ball.x.toFixed(1)}</div>
+                </div>
+                <div className="pitch-info-card">
+                  <div className="label">Y</div>
+                  <div className="value">{ball.y.toFixed(1)}</div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Actual Pitching Point */}
       <div className="pitch-detail-section">

@@ -1,0 +1,226 @@
+{
+  "config": {
+    "centre": 150
+  },
+  "battingGates": {
+    "name": "Batting gates",
+    "randomize": false,
+    "pitches": {
+      "70": {
+  "midOn": { "x": 117, "y": 34 },
+  "midOff": { "x": 117, "y": 34 },
+  "covers": { "x": 117, "y": 34 },
+  "point": { "x": 60, "y": 51 },
+  "midWicket": { "x": 142, "y": 59 },
+  "squareLeg": { "x": 186, "y": 38 }
+},
+      "80": {
+        "midOn": { "x": 117, "y": 34 },
+        "midOff": { "x": 117, "y": 34 },
+        "covers": { "x": 117, "y": 34 },
+        "point": { "x": 60, "y": 51 },
+        "midWicket": { "x": 142, "y": 59 },
+        "squareLeg": { "x": 186, "y": 38 }
+      },
+      "90": {
+        "midOn": { "x": 117, "y": 34 },
+        "midOff": { "x": 117, "y": 34 },
+        "covers": { "x": 117, "y": 34 },
+        "point": { "x": 60, "y": 51 },
+        "midWicket": { "x": 142, "y": 59 },
+        "squareLeg": { "x": 186, "y": 38 }
+      },
+      "100": {
+        "midOn": { "x": 117, "y": 50 },
+        "midOff": { "x": 117, "y": 50 },
+        "covers": { "x": 119, "y": 44 },
+        "point": { "x": 70, "y": 75 },
+        "midWicket": { "x": 142, "y": 59 },
+        "squareLeg": { "x": 186, "y": 50 }
+      },
+      "110": {
+        "midOn": { "x": 117, "y": 50 },
+        "midOff": { "x": 117, "y": 50 },
+        "covers": { "x": 119, "y": 44 },
+        "point": { "x": 70, "y": 75 },
+        "midWicket": { "x": 142, "y": 59 },
+        "squareLeg": { "x": 186, "y": 50 }
+      },
+      "120": {
+        "midOn": { "x": 117, "y": 50 },
+        "midOff": { "x": 117, "y": 50 },
+        "covers": { "x": 119, "y": 44 },
+        "point": { "x": 70, "y": 75 },
+        "midWicket": { "x": 142, "y": 59 },
+        "squareLeg": { "x": 186, "y": 50 }
+      },
+      "130": {
+        "midOn": { "x": 117, "y": 50 },
+        "midOff": { "x": 117, "y": 50 },
+        "covers": { "x": 119, "y": 44 },
+        "point": { "x": 70, "y": 75 },
+        "midWicket": { "x": 142, "y": 59 },
+        "squareLeg": { "x": 186, "y": 50 }
+      },
+      "140": {
+        "midOn": { "x": 117, "y": 50 },
+        "midOff": { "x": 117, "y": 50 },
+        "covers": { "x": 119, "y": 44 },
+        "point": { "x": 70, "y": 75 },
+        "midWicket": { "x": 142, "y": 59 },
+        "squareLeg": { "x": 186, "y": 50 }
+      },
+      "150": {
+        "midOn": { "x": 117, "y": 50 },
+        "midOff": { "x": 117, "y": 50 },
+        "covers": { "x": 119, "y": 44 },
+        "point": { "x": 70, "y": 75 },
+        "midWicket": { "x": 142, "y": 59 },
+        "squareLeg": { "x": 186, "y": 50 }
+      }
+    }
+  },
+  "battingDartboard": {
+    "name": "Batting DartBoard",
+    "randomize": false,
+    "pitches": {
+      "70": {
+        "longOn": { "x": 145, "y": 38 },
+        "longOff": { "x": 107, "y": 34 },
+        "deepCover": { "x": 107, "y": 34 },
+        "deepMidWicket": { "x": 153, "y": 29 }
+      },
+      "80": {
+        "longOn": { "x": 145, "y": 38 },
+        "longOff": { "x": 107, "y": 34 },
+        "deepCover": { "x": 107, "y": 34 },
+        "deepMidWicket": { "x": 153, "y": 29 }
+      },
+      "90": {
+        "longOn": { "x": 145, "y": 38 },
+        "longOff": { "x": 107, "y": 45 },
+        "deepCover": { "x": 80, "y": 48 },
+        "deepMidWicket": { "x": 160, "y": 42 }
+      },
+      "100": {
+        "longOn": { "x": 145, "y": 50 },
+        "longOff": { "x": 107, "y": 65 },
+        "deepCover": { "x": 80, "y": 55 },
+        "deepMidWicket": { "x": 160, "y": 46 }
+      },
+      "110": {
+        "longOn": { "x": 145, "y": 50 },
+        "longOff": { "x": 107, "y": 65 },
+        "deepCover": { "x": 80, "y": 55 },
+        "deepMidWicket": { "x": 160, "y": 46 }
+      },
+      "120": {
+        "longOn": { "x": 145, "y": 50 },
+        "longOff": { "x": 107, "y": 65 },
+        "deepCover": { "x": 80, "y": 55 },
+        "deepMidWicket": { "x": 160, "y": 46 }
+      },
+      "130": {
+        "longOn": { "x": 145, "y": 50 },
+        "longOff": { "x": 107, "y": 65 },
+        "deepCover": { "x": 80, "y": 55 },
+        "deepMidWicket": { "x": 160, "y": 46 }
+      },
+      "140": {
+        "longOn": { "x": 145, "y": 50 },
+        "longOff": { "x": 107, "y": 65 },
+        "deepCover": { "x": 80, "y": 55 },
+        "deepMidWicket": { "x": 160, "y": 46 }
+      },
+      "150": {
+        "longOn": { "x": 145, "y": 50 },
+        "longOff": { "x": 107, "y": 65 },
+        "deepCover": { "x": 80, "y": 55 },
+        "deepMidWicket": { "x": 160, "y": 46 }
+      }
+    }
+  },
+  "battingAroundTheWorld": {
+    "name": "Around The world",
+    "randomize": false,
+    "pitches": {
+      "80": {
+        "backwardPointThirdMan": { "x": 100, "y": 78 },
+        "straight": { "x": 142, "y": 37 },
+        "backwardSquareLegFineLeg": { "x": 176, "y": 50 },
+        "midOn": { "x": 117, "y": 34 },
+        "midOff": { "x": 117, "y": 34 },
+        "covers": { "x": 117, "y": 34 },
+        "point": { "x": 60, "y": 51 },
+        "midWicket": { "x": 142, "y": 59 },
+        "squareLeg": { "x": 186, "y": 38 }
+      },
+      "90": {
+        "backwardPointThirdMan": { "x": 100, "y": 78 },
+        "straight": { "x": 142, "y": 37 },
+        "backwardSquareLegFineLeg": { "x": 176, "y": 50 },
+        "midOn": { "x": 117, "y": 34 },
+        "midOff": { "x": 117, "y": 34 },
+        "covers": { "x": 117, "y": 34 },
+        "point": { "x": 60, "y": 51 },
+        "midWicket": { "x": 142, "y": 59 },
+        "squareLeg": { "x": 186, "y": 38 }
+      },
+      "110": {
+        "backwardPointThirdMan": { "x": 100, "y": 78 },
+        "straight": { "x": 142, "y": 37 },
+        "backwardSquareLegFineLeg": { "x": 176, "y": 50 },
+        "midOn": { "x": 117, "y": 34 },
+        "midOff": { "x": 117, "y": 34 },
+        "covers": { "x": 117, "y": 34 },
+        "point": { "x": 60, "y": 51 },
+        "midWicket": { "x": 142, "y": 59 },
+        "squareLeg": { "x": 186, "y": 38 }
+      },
+      "120": {
+        "backwardPointThirdMan": { "x": 100, "y": 78 },
+        "straight": { "x": 142, "y": 37 },
+        "backwardSquareLegFineLeg": { "x": 176, "y": 50 },
+        "midOn": { "x": 117, "y": 50 },
+        "midOff": { "x": 117, "y": 50 },
+        "covers": { "x": 119, "y": 44 },
+        "point": { "x": 70, "y": 75 },
+        "midWicket": { "x": 142, "y": 59 },
+        "squareLeg": { "x": 186, "y": 50 }
+      },
+      "130": {
+        "backwardPointThirdMan": { "x": 100, "y": 78 },
+        "straight": { "x": 142, "y": 37 },
+        "backwardSquareLegFineLeg": { "x": 176, "y": 50 },
+        "midOn": { "x": 117, "y": 50 },
+        "midOff": { "x": 117, "y": 50 },
+        "covers": { "x": 119, "y": 44 },
+        "point": { "x": 70, "y": 75 },
+        "midWicket": { "x": 142, "y": 59 },
+        "squareLeg": { "x": 186, "y": 50 }
+      },
+      "140": {
+        "backwardPointThirdMan": { "x": 100, "y": 78 },
+        "straight": { "x": 142, "y": 37 },
+        "backwardSquareLegFineLeg": { "x": 176, "y": 50 },
+        "midOn": { "x": 117, "y": 50 },
+        "midOff": { "x": 117, "y": 50 },
+        "covers": { "x": 119, "y": 44 },
+        "point": { "x": 70, "y": 75 },
+        "midWicket": { "x": 142, "y": 59 },
+        "squareLeg": { "x": 186, "y": 50 }
+      },
+      "150": {
+        "backwardPointThirdMan": { "x": 100, "y": 78 },
+        "straight": { "x": 142, "y": 37 },
+        "backwardSquareLegFineLeg": { "x": 176, "y": 50 },
+        "midOn": { "x": 117, "y": 50 },
+        "midOff": { "x": 117, "y": 50 },
+        "covers": { "x": 119, "y": 44 },
+        "point": { "x": 70, "y": 75 },
+        "midWicket": { "x": 142, "y": 59 },
+        "squareLeg": { "x": 186, "y": 50 }
+      }
+    }
+  }
+}
