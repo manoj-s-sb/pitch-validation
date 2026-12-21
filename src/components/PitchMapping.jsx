@@ -201,6 +201,222 @@ function BallOutcome({ entry }) {
   );
 }
 
+// "softHandsSemicircle" -> "Soft Hands Semicircle"
+function titleCaseChallenge(name) {
+  if (!name) return '';
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .trim();
+}
+
+function diffColor(d) {
+  switch ((d || '').toLowerCase()) {
+    case 'easy':
+      return '#16a34a';
+    case 'medium':
+      return '#d97706';
+    case 'hard':
+      return '#dc2626';
+    default:
+      return 'var(--text-dim)';
+  }
+}
+
+// The game block is anchored by either a "Challenge" or a "Game" column.
+function findGameAnchor(colIdx) {
+  const c = findCol(colIdx, 'Challenge');
+  if (c !== undefined) return c;
+  return findCol(colIdx, 'Game');
+}
+
+// Session-level game summary. Metrics differ per game, so chips are built only
+// from whichever known summary columns this CSV actually has.
+function getChallengeInfo(balls, colIdx) {
+  const anchor = findGameAnchor(colIdx);
+  if (anchor === undefined) return null;
+
+  const firstVal = (col) => {
+    if (col === undefined) return '';
+    for (const b of balls) {
+      const v = String(b.row[col] ?? '').trim();
+      if (v) return v;
+    }
+    return '';
+  };
+  const lastVal = (col) => {
+    if (col === undefined) return null;
+    let r = null;
+    balls.forEach((b) => {
+      const v = String(b.row[col] ?? '').trim();
+      if (v !== '') r = v;
+    });
+    return r;
+  };
+  const maxVal = (col) => {
+    if (col === undefined) return null;
+    let r = null;
+    balls.forEach((b) => {
+      const v = parseFloat(b.row[col]);
+      if (!isNaN(v)) r = r == null ? v : Math.max(r, v);
+    });
+    return r;
+  };
+  const sumVal = (col) => {
+    if (col === undefined) return null;
+    let r = 0;
+    let any = false;
+    balls.forEach((b) => {
+      const v = parseFloat(b.row[col]);
+      if (!isNaN(v)) {
+        r += v;
+        any = true;
+      }
+    });
+    return any ? r : null;
+  };
+
+  const name = firstVal(anchor);
+  if (!name) return null;
+  const difficulty = firstVal(findCol(colIdx, 'Difficulty'));
+  const over = firstVal(findCol(colIdx, 'Over'));
+
+  // Build summary chips from whatever metric columns exist for this game.
+  const chips = [];
+  const runPts = findCol(colIdx, 'Running Points');
+  const pts = findCol(colIdx, 'Points');
+  if (runPts !== undefined) chips.push({ val: maxVal(runPts), label: 'Points' });
+  else if (pts !== undefined) chips.push({ val: sumVal(pts), label: 'Points' });
+
+  const streak = findCol(colIdx, 'Streak');
+  if (streak !== undefined) chips.push({ val: maxVal(streak), label: 'Best Streak' });
+
+  const acc = findCol(colIdx, 'Accuracy %');
+  if (acc !== undefined) {
+    const a = lastVal(acc);
+    if (a != null) chips.push({ val: `${a}%`, label: 'Accuracy' });
+  }
+  const runTotal = findCol(colIdx, 'Running Total (m)');
+  if (runTotal !== undefined) {
+    const v = lastVal(runTotal);
+    if (v != null) chips.push({ val: `${v} m`, label: 'Total' });
+  }
+  const distRem = findCol(colIdx, 'Distance Remaining (m)');
+  if (distRem !== undefined) {
+    const v = lastVal(distRem);
+    if (v != null) chips.push({ val: `${v} m`, label: 'Remaining' });
+  }
+  const target = findCol(colIdx, 'Target Reached');
+  if (target !== undefined) {
+    const v = lastVal(target);
+    if (v != null) chips.push({ val: v, label: 'Target' });
+  }
+
+  return { name, difficulty, over, chips: chips.filter((c) => c.val != null && c.val !== '') };
+}
+
+function ChallengeBanner({ info }) {
+  if (!info) return null;
+  return (
+    <div className="challenge-banner">
+      <div className="challenge-banner-head">
+        <div className="challenge-name">{titleCaseChallenge(info.name)}</div>
+        {info.difficulty && (
+          <span className="challenge-diff" style={{ background: diffColor(info.difficulty) }}>
+            {info.difficulty}
+          </span>
+        )}
+        {info.over && <span className="challenge-over">Over {info.over}</span>}
+      </div>
+      {info.chips.length > 0 && (
+        <div className="challenge-stats">
+          {info.chips.map((c, i) => (
+            <div className="cstat" key={i}>
+              <span className="cstat-val">{c.val}</span>
+              <span className="cstat-lbl">{c.label}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Columns shown in the banner / handled specially — not repeated as plain cards.
+const CHALLENGE_SKIP = new Set(['challenge', 'game', 'difficulty', 'hype message', 'target reached']);
+
+// Format a game cell value: Yes/No colored, camelCase zones title-cased, numbers trimmed.
+function formatGameValue(name, raw) {
+  const v = raw.trim();
+  if (v === '') return { text: '', color: 'var(--text)' };
+  const low = v.toLowerCase();
+  if (low === 'yes') return { text: 'Yes', color: '#16a34a' };
+  if (low === 'no') return { text: 'No', color: '#dc2626' };
+  // Points: highlight a positive score
+  if (/^points$/i.test(name) && !isNaN(parseFloat(v))) {
+    return { text: v, color: parseFloat(v) > 0 ? '#16a34a' : 'var(--text-dim)' };
+  }
+  // camelCase identifiers like "midWicket", "thirdMan" -> "Mid Wicket"
+  if (/^[a-z]+[A-Z]/.test(v)) return { text: titleCaseChallenge(v), color: 'var(--text)' };
+  return { text: v, color: 'var(--text)' };
+}
+
+// Per-ball challenge outcome — renders whatever game-block columns this CSV has.
+// The game block is every column from "Challenge" to the end of the row, which
+// differs per game (zones, arc flags, bearings, etc.), so we render it generically.
+function ChallengeBallDetail({ ball, colIdx }) {
+  const anchor = findGameAnchor(colIdx);
+  if (anchor === undefined || !String(ball.row[anchor] ?? '').trim()) return null;
+
+  // All columns at or after the anchor (Challenge/Game), in CSV order.
+  const gameCols = Object.entries(colIdx)
+    .filter(([, i]) => i >= anchor)
+    .sort((a, b) => a[1] - b[1]);
+
+  const hypeIdx = findCol(colIdx, 'Hype Message');
+  const hype = hypeIdx !== undefined ? String(ball.row[hypeIdx] ?? '').trim() : '';
+
+  const targetIdx = findCol(colIdx, 'Target Reached');
+  const target = targetIdx !== undefined ? String(ball.row[targetIdx] ?? '').trim() : '';
+  const targetHit = target.toLowerCase() === 'yes';
+
+  const cards = gameCols
+    .filter(([name]) => !CHALLENGE_SKIP.has(name.toLowerCase()))
+    .map(([name, i]) => ({ name, val: formatGameValue(name, String(ball.row[i] ?? '')) }))
+    .filter((c) => c.val.text !== '');
+
+  if (cards.length === 0 && !hype && target === '') return null;
+
+  return (
+    <div className="pitch-detail-section">
+      <h4 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#d97706', display: 'inline-block' }} />{' '}
+        Challenge
+      </h4>
+      {target !== '' && (
+        <div className={`target-badge ${targetHit ? 'reached' : 'missed'}`}>
+          {targetHit ? '✓ Target Reached' : '✗ Target Not Reached'}
+        </div>
+      )}
+      <div className="pitch-info-grid">
+        {cards.map((c) => (
+          <div className="pitch-info-card" key={c.name}>
+            <div className="label">{c.name}</div>
+            <div
+              className="value"
+              style={{ fontSize: /^points$/i.test(c.name) ? 18 : 14, color: c.val.color }}
+            >
+              {c.val.text}
+            </div>
+          </div>
+        ))}
+      </div>
+      {hype !== '' && <div className="challenge-hype">{hype}</div>}
+    </div>
+  );
+}
+
 export default function PitchMapping({ csvText, scoringCsvText }) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [showAll, setShowAll] = useState(true);
@@ -394,6 +610,7 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
       {/* RIGHT: Ball selector + detail */}
       <div className="pitch-detail-panel">
         <Scoreboard summary={scoring.summary} fallbackBalls={balls.length} />
+        <ChallengeBanner info={getChallengeInfo(balls, colIdx)} />
         <div className="ball-selector">
           <button className={`ball-selector-btn ${showAll ? 'active' : ''}`} onClick={handleSelectAll}>
             <span
@@ -466,6 +683,9 @@ function BallDetail({ ball, colIdx, scoringEntry }) {
     <>
       {/* Ball Outcome (from scoring_stats.csv) */}
       <BallOutcome entry={scoringEntry} />
+
+      {/* Challenge / game outcome (from new stats.csv columns) */}
+      <ChallengeBallDetail ball={ball} colIdx={colIdx} />
 
       {/* Config (Set) */}
       <div className="pitch-detail-section">
