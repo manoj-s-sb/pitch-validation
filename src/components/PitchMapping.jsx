@@ -24,25 +24,21 @@ function resolveGameKey(gameName) {
   return null;
 }
 
-function nearestSpeedKey(pitches, speed) {
-  const keys = Object.keys(pitches)
-    .map(Number)
-    .filter((n) => !isNaN(n));
-  if (!keys.length) return null;
-  const s = parseFloat(speed);
-  if (isNaN(s)) return String(keys[0]);
-  let best = keys[0];
-  keys.forEach((k) => {
-    if (Math.abs(k - s) < Math.abs(best - s)) best = k;
-  });
-  return String(best);
+// Fuzzy match between two normalized names (exact -> prefix -> contains).
+function nameMatch(a, b) {
+  return a === b || a.startsWith(b) || b.startsWith(a) || a.includes(b) || b.includes(a);
 }
 
-// Match a CSV gate value ("Mid On", "cover", "thirdMan") to a JSON gate key.
-function lookupGate(gateMap, value) {
+// A game's target map ("gates" for paired games, "targets" otherwise).
+function gameMap(game) {
+  return game.gates || game.targets || {};
+}
+
+// Match a single CSV value ("thirdMan", "deepCover") to a JSON target key.
+function lookupGate(map, value) {
   const nv = normKey(value);
   if (!nv) return null;
-  const entries = Object.entries(gateMap);
+  const entries = Object.entries(map);
   for (const [k, pt] of entries) if (normKey(k) === nv) return { name: k, ...pt };
   for (const [k, pt] of entries) {
     const nk = normKey(k);
@@ -55,37 +51,74 @@ function lookupGate(gateMap, value) {
   return null;
 }
 
-// Columns that name a target gate/zone, which differ per game:
-//   battingGates -> "Leg Gate", "Off Gate"
+// Match a "A+B" paired gate key against two CSV values in EITHER order.
+function lookupPair(map, a, b) {
+  const na = normKey(a);
+  const nb = normKey(b);
+  if (!na || !nb) return null;
+  const entries = Object.entries(map).filter(([k]) => k.includes('+'));
+  // exact (either order)
+  for (const [k, pt] of entries) {
+    const [p0, p1] = k.split('+').map(normKey);
+    if ((p0 === na && p1 === nb) || (p0 === nb && p1 === na)) return { name: k, ...pt };
+  }
+  // fuzzy (either order)
+  for (const [k, pt] of entries) {
+    const [p0, p1] = k.split('+').map(normKey);
+    if ((nameMatch(p0, na) && nameMatch(p1, nb)) || (nameMatch(p0, nb) && nameMatch(p1, na))) {
+      return { name: k, ...pt };
+    }
+  }
+  return null;
+}
+
+// Columns that name a CALLED target gate/zone, which differ per game:
+//   battingGates -> "Gate 1", "Gate 2" (paired)  [older: "Leg Gate"/"Off Gate"]
 //   battingAroundTheWorld -> "Called Zone"
 //   battingDartboard -> "Called Target"
-// Match names ending in "Gate" or "Target", or exactly "Called Zone".
-// ("Called Zone Start/End (deg)" are excluded — they don't end in gate/target.)
+// "Hit Gate" is the RESULT (which gate was hit), not the called target — excluded.
 function getGateColumns(colIdx) {
-  return Object.entries(colIdx).filter(
-    ([name]) => /\b(gate|target)$/i.test(name.trim()) || name.trim().toLowerCase() === 'called zone',
-  );
+  return Object.entries(colIdx).filter(([name]) => {
+    const n = name.trim().toLowerCase();
+    if (n === 'hit gate') return false;
+    return (
+      /^gate\s*\d+$/.test(n) || // Gate 1, Gate 2
+      n === 'leg gate' ||
+      n === 'off gate' ||
+      n === 'called zone' ||
+      n === 'called target'
+    );
+  });
 }
 
-function gateShortLabel(colName) {
-  const n = colName.toLowerCase();
-  if (n.includes('leg')) return 'L';
-  if (n.includes('off')) return 'O';
-  return 'T';
+// "point+midOff" -> "Point + Mid Off"
+function formatGateName(name) {
+  return String(name)
+    .split('+')
+    .map((p) => titleCaseChallenge(p))
+    .join(' + ');
 }
 
-// Resolve a ball's target gate markers from the game JSON (empty if none).
+// Resolve a ball's target marker(s) from the game JSON (empty if none).
 function ballGateTargets(ball, gameKey, gateCols) {
   if (!gameKey) return [];
   const game = GAME_TARGETS[gameKey];
-  const speedKey = nearestSpeedKey(game.pitches, ball.speed);
-  const gateMap = (speedKey && game.pitches[speedKey]) || {};
+  const map = gameMap(game);
+  const vals = gateCols.map(([name, i]) => ({ name, val: String(ball.row[i] ?? '').trim() })).filter((c) => c.val);
+  if (vals.length === 0) return [];
+
+  // Paired games (batting gates): combine the two gate values into one target.
+  if (game.paired && vals.length >= 2) {
+    const g = lookupPair(map, vals[0].val, vals[1].val);
+    if (g) return [{ label: 'Gate', short: 'G', gate: g.name, x: g.x, y: g.y }];
+    return [];
+  }
+
+  // Single-target games: one marker per gate column value.
   const out = [];
-  gateCols.forEach(([name, i]) => {
-    const val = String(ball.row[i] ?? '').trim();
-    if (!val) return;
-    const g = lookupGate(gateMap, val);
-    if (g) out.push({ label: name, short: gateShortLabel(name), gate: g.name, x: g.x, y: g.y });
+  vals.forEach((c) => {
+    const g = lookupGate(map, c.val);
+    if (g) out.push({ label: c.name, short: 'T', gate: g.name, x: g.x, y: g.y });
   });
   return out;
 }
@@ -545,6 +578,29 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
     setPitchingMode(hasPitchTargets);
   }, [hasPitchTargets, csvText]);
 
+  // --- DEBUG: pitch-target resolution (remove once working) ---
+  useEffect(() => {
+    if (!balls.length) return;
+    console.log('%c[PitchTargets] ===== debug =====', 'color:#d97706;font-weight:bold');
+    console.log('[PitchTargets] game name from CSV:', JSON.stringify(gameName), '→ resolved key:', gameKey);
+    console.log('[PitchTargets] hasPitchTargets:', hasPitchTargets, '| JSON games:', Object.keys(GAME_TARGETS));
+    console.log('[PitchTargets] ALL CSV headers:', Object.keys(colIdx));
+    console.log(
+      '[PitchTargets] gate columns matched by getGateColumns():',
+      gateCols.map(([n]) => n),
+    );
+    if (gameKey) {
+      const game = GAME_TARGETS[gameKey];
+      console.log('[PitchTargets] paired?', !!game.paired, '| JSON target keys:', Object.keys(gameMap(game)));
+    }
+    balls.forEach((b) => {
+      const vals = gateCols.map(([n, i]) => `${n}=${JSON.stringify(String(b.row[i] ?? '').trim())}`);
+      const targets = ballGateTargets(b, gameKey, gateCols);
+      console.log(`[PitchTargets] ball ${b.ballId}: [${vals.join(', ')}] → targets:`, targets);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [csvText, gameKey, hasPitchTargets]);
+
   const handleSelectBall = useCallback((index) => {
     setSelectedIndex(index);
     setShowAll(false);
@@ -707,7 +763,7 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
               <span className="cfg-corner br" />
               <span className="ball-num">{t.short}</span>
               <div className="ball-tooltip">
-                {t.label}: {titleCaseChallenge(t.gate)}
+                {t.label}: {formatGateName(t.gate)}
               </div>
             </div>
           ))}
@@ -853,7 +909,7 @@ function BallDetail({ ball, colIdx, scoringEntry, pitchTargets }) {
           {pitchTargets.map((t, ti) => (
             <div key={ti} style={{ marginBottom: ti < pitchTargets.length - 1 ? 12 : 0 }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-dim)', marginBottom: 6 }}>
-                {t.label}: {titleCaseChallenge(t.gate)}
+                {t.label}: {formatGateName(t.gate)}
               </div>
               <div className="pitch-info-grid">
                 {ti === 0 && (
