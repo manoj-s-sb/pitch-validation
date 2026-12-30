@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import axios from 'axios';
 import { AlertTriangle, ChevronDown, ChevronRight, Copy, FileDown, Play, Printer } from 'lucide-react';
 import { REPORT_API } from '../utils/files';
+import { getLengthLabel, getLineLabel } from '../utils/pitch';
 import { downloadCSV, generatePeriodReportCSV } from '../utils/reports';
 import '../session-report.css';
 
@@ -410,6 +411,13 @@ function SessionBalls({ session, onOpenBall }) {
   );
 }
 
+// The line or length the session was set to: its name, or "Mixed" with every name on hover.
+function Selected({ values, label }) {
+  const names = [...new Set(values.filter((v) => v !== null).map(label))];
+  if (names.length === 0) return '–';
+  return names.length === 1 ? names[0] : <span title={names.join(', ')}>Mixed</span>;
+}
+
 function Sessions({ sessions, manyDays, onOpenBall }) {
   const [open, setOpen] = useState(null);
   return (
@@ -424,6 +432,8 @@ function Sessions({ sessions, manyDays, onOpenBall }) {
             <tr>
               <th>Time</th>
               <th>Session</th>
+              <th>Line</th>
+              <th>Length</th>
               <th>Balls</th>
               <th>Score</th>
               <th>Speed diff</th>
@@ -447,6 +457,12 @@ function Sessions({ sessions, manyDays, onOpenBall }) {
                         <Chevron size={14} /> {s.label}
                       </button>
                     </td>
+                    <td>
+                      <Selected values={s.balls.map((b) => b.target_x)} label={getLineLabel} />
+                    </td>
+                    <td>
+                      <Selected values={s.balls.map((b) => b.target_y)} label={getLengthLabel} />
+                    </td>
                     <td>{s.balls.length}</td>
                     <td>{s.score}</td>
                     <td className={speed.n && Math.abs(speed.diff) > 10 ? 'sr-bad' : ''}>{signed(speed.diff)}</td>
@@ -455,7 +471,7 @@ function Sessions({ sessions, manyDays, onOpenBall }) {
                   </tr>
                   {isOpen && (
                     <tr className="sr-open-row">
-                      <td colSpan={7}>
+                      <td colSpan={9}>
                         <SessionBalls session={s} onOpenBall={onOpenBall} />
                       </td>
                     </tr>
