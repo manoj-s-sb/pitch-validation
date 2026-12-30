@@ -1,7 +1,7 @@
-export const SERVER = 'http://192.168.1.86:6060';
+export const SERVER = 'https://stancebeam.tail784deb.ts.net';
 // Session summaries for any period (session-summary service on the lane PC).
-export const REPORT_API = 'http://192.168.1.86:8091/api/summary';
-export const LAST_PLAYED_API = 'http://192.168.1.86:8091/api/last-played';
+export const REPORT_API = 'https://stancebeam.tail784deb.ts.net:8443/api/summary';
+export const LAST_PLAYED_API = 'https://stancebeam.tail784deb.ts.net:8443/api/last-played';
 
 export const EXT_MAP = {
   image: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'ico', 'tiff'],
