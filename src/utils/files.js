@@ -1,6 +1,7 @@
 export const SERVER = 'http://192.168.1.86:6060';
 // Session summaries for any period (session-summary service on the lane PC).
 export const REPORT_API = 'http://192.168.1.86:8091/api/summary';
+export const LAST_PLAYED_API = 'http://192.168.1.86:8091/api/last-played';
 
 export const EXT_MAP = {
   image: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'ico', 'tiff'],
@@ -65,6 +66,20 @@ export function escapeHtml(str) {
   const div = document.createElement('div');
   div.textContent = str;
   return div.innerHTML;
+}
+
+// Folders with the most recently bowled ball first, showing that time. A folder's own date
+// says when it last changed, not when it was played. Folders without any ball go after the
+// played ones. Listings with nothing to go on (ball folders, service offline) stay as they are.
+export function sortByLastPlayed(items, path, lastPlayed) {
+  const playedAt = (item) => (item.isDir ? lastPlayed[path + item.href] : undefined);
+  if (!items.some(playedAt)) return items;
+  return items
+    .map((item) => {
+      const played = playedAt(item);
+      return played ? { ...item, played, date: `Played ${formatIST(played * 1000)}` } : item;
+    })
+    .sort((a, b) => b.isDir - a.isDir || (b.played ?? 0) - (a.played ?? 0));
 }
 
 export function parseDirectoryListing(html) {

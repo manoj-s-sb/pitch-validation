@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import axios from 'axios';
 import { AlertTriangle, Music, Download as DownloadIcon } from 'lucide-react';
 import Header from './components/Header';
@@ -9,7 +9,7 @@ import CSVTable from './components/CSVTable';
 import PitchMapping from './components/PitchMapping';
 import BulkUpload from './components/BulkUpload';
 import SessionReport from './components/SessionReport';
-import { SERVER, getExt, getFileType, parseDirectoryListing } from './utils/files';
+import { SERVER, LAST_PLAYED_API, getExt, getFileType, parseDirectoryListing, sortByLastPlayed } from './utils/files';
 import { parseScoringStats, parsePitchBalls } from './utils/pitch';
 import { generateSessionReportCSV, generateBulkReportCSV, downloadCSV } from './utils/reports';
 
@@ -18,6 +18,7 @@ const BASE_PATH = '/';
 export default function App() {
   const [currentPath, setCurrentPath] = useState(BASE_PATH);
   const [allItems, setAllItems] = useState([]);
+  const [lastPlayed, setLastPlayed] = useState({}); // folder path -> time of its last ball
   const [viewMode, setViewMode] = useState('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
@@ -55,6 +56,11 @@ export default function App() {
     setSearchQuery('');
     setLoading(true);
     setError(null);
+    // Not awaited: without it the folders still show, in their old order.
+    axios
+      .get(LAST_PLAYED_API, { timeout: 10000 })
+      .then((resp) => setLastPlayed(resp.data))
+      .catch(() => {});
     try {
       const resp = await axios.get(SERVER + path);
       const items = parseDirectoryListing(resp.data);
@@ -188,9 +194,13 @@ export default function App() {
   }, [handleCsvFileUpload]);
 
   // File items
+  const sortedItems = useMemo(
+    () => sortByLastPlayed(allItems, currentPath, lastPlayed),
+    [allItems, currentPath, lastPlayed],
+  );
   const filteredItems = searchQuery
-    ? allItems.filter((item) => item.name.toLowerCase().includes(searchQuery.toLowerCase()))
-    : allItems;
+    ? sortedItems.filter((item) => item.name.toLowerCase().includes(searchQuery.toLowerCase()))
+    : sortedItems;
 
   const dirs = filteredItems.filter((i) => i.isDir).length;
   const files = filteredItems.length - dirs;
