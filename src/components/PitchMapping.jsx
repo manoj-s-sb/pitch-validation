@@ -100,7 +100,16 @@ function formatGateName(name) {
 }
 
 // Resolve a ball's target marker(s) from the game JSON (empty if none).
-function ballGateTargets(ball, gameKey, gateCols) {
+// When the session report supplied the ball's real target, that position wins: it is
+// mirrored for left-handers and right for balls bowled before the current JSON.
+function ballGateTargets(ball, gameKey, gateCols, ballTargets) {
+  const found = findGateTargets(ball, gameKey, gateCols);
+  const real = ballTargets?.[ball.index];
+  if (!real || real.x === null || real.y === null) return found;
+  return found.map((t) => ({ ...t, x: real.x, y: real.y }));
+}
+
+function findGateTargets(ball, gameKey, gateCols) {
   if (!gameKey) return [];
   const game = GAME_TARGETS[gameKey];
   const map = gameMap(game);
@@ -531,7 +540,10 @@ function ChallengeBallDetail({ ball, colIdx }) {
   );
 }
 
-export default function PitchMapping({ csvText, scoringCsvText }) {
+// initialIndex: open on this row of stats.csv instead of on "All".
+// ballTargets: { [row]: { speed, x, y } } — what the machine was really told for each ball.
+// stats.csv only holds the session-wide setting, so the session report passes these in.
+export default function PitchMapping({ csvText, scoringCsvText, initialIndex = null, ballTargets = null }) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [showAll, setShowAll] = useState(true);
   const [pitchData, setPitchData] = useState({ balls: [], colIdx: {} });
@@ -540,10 +552,18 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
 
   useEffect(() => {
     const data = parsePitchBalls(csvText);
+    if (ballTargets) {
+      data.balls = data.balls.map((ball) => {
+        const target = ballTargets[ball.index];
+        if (!target) return ball;
+        return { ...ball, x: target.x ?? NaN, y: target.y ?? NaN, speed: target.speed ?? '-' };
+      });
+    }
     setPitchData(data);
-    setSelectedIndex(0);
-    setShowAll(true);
-  }, [csvText]);
+    const opensOnBall = initialIndex !== null && initialIndex < data.balls.length;
+    setSelectedIndex(opensOnBall ? initialIndex : 0);
+    setShowAll(!opensOnBall);
+  }, [csvText, initialIndex, ballTargets]);
 
   useEffect(() => {
     // Prefer a dedicated scoring_stats.csv; otherwise read scoring embedded in stats.csv.
@@ -595,7 +615,7 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
     }
     balls.forEach((b) => {
       const vals = gateCols.map(([n, i]) => `${n}=${JSON.stringify(String(b.row[i] ?? '').trim())}`);
-      const targets = ballGateTargets(b, gameKey, gateCols);
+      const targets = ballGateTargets(b, gameKey, gateCols, ballTargets);
       console.log(`[PitchTargets] ball ${b.ballId}: [${vals.join(', ')}] → targets:`, targets);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -618,12 +638,12 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
   const showPitchTargets = pitchingMode && hasPitchTargets;
 
   // Gate targets to draw: selected ball's when a ball is chosen, else all distinct.
-  const selectedGateTargets = ballGateTargets(selectedBall, gameKey, gateCols);
+  const selectedGateTargets = ballGateTargets(selectedBall, gameKey, gateCols, ballTargets);
   const allGateTargets = [];
   if (showPitchTargets) {
     const seen = new Set();
     balls.forEach((b) => {
-      ballGateTargets(b, gameKey, gateCols).forEach((t) => {
+      ballGateTargets(b, gameKey, gateCols, ballTargets).forEach((t) => {
         const k = `${t.gate}|${t.x}|${t.y}`;
         if (!seen.has(k)) {
           seen.add(k);
@@ -828,7 +848,7 @@ export default function PitchMapping({ csvText, scoringCsvText }) {
             All
           </button>
           {balls.map((ball, i) => {
-            const releaseSpd = parseFloat(ball.releaseSpeed) * 1.05;
+            const releaseSpd = parseFloat(ball.releaseSpeed);
             const spdText = !isNaN(releaseSpd) ? ` (${Math.round(releaseSpd)} km/h)` : '';
             const score = scoring.byBall[String(ball.ballId)];
             return (
@@ -870,7 +890,7 @@ function BallDetail({ ball, colIdx, scoringEntry, pitchTargets }) {
   const [videoMode, setVideoMode] = useState('video'); // 'video' | '3d'
   const usePitchTargets = Array.isArray(pitchTargets) && pitchTargets.length > 0;
 
-  const releaseSpd = parseFloat(ball.releaseSpeed) * 1.05;
+  const releaseSpd = parseFloat(ball.releaseSpeed);
   const spdVal = !isNaN(releaseSpd) ? Math.round(releaseSpd) : '-';
   const pitchSpd = parseFloat(ball.speed);
   const pitchSpdVal = !isNaN(pitchSpd) ? Math.round(pitchSpd) : '-';
@@ -1289,7 +1309,7 @@ function AllBallsDetail({ balls, colIdx }) {
             <tbody>
               {balls.map((ball) => {
                 // Speed
-                const releaseSpd = parseFloat(ball.releaseSpeed) * 1.05;
+                const releaseSpd = parseFloat(ball.releaseSpeed);
                 const relVal = !isNaN(releaseSpd) ? Math.round(releaseSpd) : NaN;
                 const cfgSpd = parseFloat(ball.speed);
                 const cfgVal = !isNaN(cfgSpd) ? Math.round(cfgSpd) : NaN;

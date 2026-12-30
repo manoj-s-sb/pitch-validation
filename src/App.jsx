@@ -8,6 +8,7 @@ import Modal from './components/Modal';
 import CSVTable from './components/CSVTable';
 import PitchMapping from './components/PitchMapping';
 import BulkUpload from './components/BulkUpload';
+import SessionReport from './components/SessionReport';
 import { SERVER, getExt, getFileType, parseDirectoryListing } from './utils/files';
 import { parseScoringStats, parsePitchBalls } from './utils/pitch';
 import { generateSessionReportCSV, generateBulkReportCSV, downloadCSV } from './utils/reports';
@@ -39,11 +40,17 @@ export default function App() {
   const [bulkMode, setBulkMode] = useState(false);
   const [activeBulkIndex, setActiveBulkIndex] = useState(0);
 
+  // Session report (stays mounted while a ball is open, so closing the ball returns to the same place)
+  const [reportOpen, setReportOpen] = useState(false);
+  const [openedBall, setOpenedBall] = useState(null); // { row, targets } for the ball picked in the report
+  const ballRequest = useRef(0);
+
   // Drag & drop
   const contentRef = useRef(null);
 
   // Fetch directory
   const navigate = useCallback(async (path) => {
+    setReportOpen(false);
     setCurrentPath(path);
     setSearchQuery('');
     setLoading(true);
@@ -281,8 +288,43 @@ export default function App() {
     setModalOpen(true);
   }, []);
 
+  // Open one ball from the session report in the usual pitch mapping view
+  const openBall = useCallback(async (session, ball) => {
+    const request = ++ballRequest.current;
+    const dir = `${SERVER}/${session.path}/`;
+    const targets = {};
+    session.balls.forEach((b) => {
+      targets[b.row] = { speed: b.set_speed, x: b.target_x, y: b.target_y };
+    });
+    setOpenedBall({ row: ball.row, targets });
+    setCurrentFileUrl(dir + 'stats.csv');
+    setModalTitle(`${session.label}, ball ${ball.ball}`);
+    setCurrentCsvData(null);
+    setScoringCsvData(null);
+    setBulkMode(false);
+    setModalView('csv-table');
+    setModalContent('loading');
+    setModalOpen(true);
+    const getText = (file) =>
+      axios.get(dir + file, { responseType: 'text', transformResponse: [(d) => d] }).then((resp) => resp.data);
+    const [stats, scoring] = await Promise.allSettled([getText('stats.csv'), getText('scoring_stats.csv')]);
+    if (request !== ballRequest.current) return; // closed, or another ball was opened meanwhile
+    if (stats.status === 'rejected') {
+      setModalContent('error');
+      return;
+    }
+    if (scoring.status === 'fulfilled' && String(scoring.value).includes('Ball Number')) {
+      setScoringCsvData(scoring.value);
+    }
+    setCurrentCsvData(stats.value);
+    setModalContent(stats.value);
+    setModalView('csv-pitchmap');
+  }, []);
+
   // Close modal
   const closeModal = useCallback(() => {
+    ballRequest.current++;
+    setOpenedBall(null);
     setModalOpen(false);
     setCurrentCsvData(null);
     setScoringCsvData(null);
@@ -518,7 +560,14 @@ export default function App() {
         return <CSVTable csvText={modalContent} />;
 
       case 'csv-pitchmap':
-        return <PitchMapping csvText={modalContent} scoringCsvText={scoringCsvData} />;
+        return (
+          <PitchMapping
+            csvText={modalContent}
+            scoringCsvText={scoringCsvData}
+            initialIndex={openedBall?.row ?? null}
+            ballTargets={openedBall?.targets ?? null}
+          />
+        );
 
       case 'text':
         if (modalContent === 'loading') {
@@ -612,57 +661,63 @@ export default function App() {
         onSearchChange={setSearchQuery}
         onCsvUpload={handleCsvUpload}
         onBulkUpload={openBulkUploadModal}
+        reportOpen={reportOpen}
+        onToggleReport={() => setReportOpen((open) => !open)}
       />
 
-      <Toolbar dirs={dirs} files={files} viewMode={viewMode} onSetView={setViewMode} />
+      {reportOpen && <SessionReport onOpenBall={openBall} />}
 
-      <div id="content" ref={contentRef}>
-        {loading ? (
-          <div className="status">
-            <div className="spinner" />
-            <div>{error ? 'Error' : 'Loading directory...'}</div>
-          </div>
-        ) : error ? (
-          <div className="status">
-            <AlertTriangle size={48} style={{ marginBottom: 16, color: 'var(--video)' }} />
-            <div className="error">
-              <p>
-                <strong>Failed to load directory</strong>
-              </p>
-              <p style={{ marginTop: 8 }}>{error}</p>
-              <p style={{ marginTop: 16, fontSize: 13, color: 'var(--text-dim)' }}>
-                If you see a CORS error, serve this HTML from the same server
-                <br />
-                or configure the server to allow cross-origin requests.
-              </p>
-              <p style={{ marginTop: 12 }}>
-                <button
-                  onClick={() => navigate(currentPath)}
-                  style={{
-                    background: 'var(--accent)',
-                    color: '#fff',
-                    border: 'none',
-                    padding: '8px 20px',
-                    borderRadius: 6,
-                    cursor: 'pointer',
-                    fontSize: 14,
-                  }}
-                >
-                  Retry
-                </button>
-              </p>
+      <div hidden={reportOpen}>
+        <Toolbar dirs={dirs} files={files} viewMode={viewMode} onSetView={setViewMode} />
+
+        <div id="content" ref={contentRef}>
+          {loading ? (
+            <div className="status">
+              <div className="spinner" />
+              <div>{error ? 'Error' : 'Loading directory...'}</div>
             </div>
-          </div>
-        ) : (
-          <FileList
-            items={filteredItems}
-            viewMode={viewMode}
-            currentPath={currentPath}
-            sessionStats={sessionStats}
-            onNavigate={navigate}
-            onOpenFile={openFile}
-          />
-        )}
+          ) : error ? (
+            <div className="status">
+              <AlertTriangle size={48} style={{ marginBottom: 16, color: 'var(--video)' }} />
+              <div className="error">
+                <p>
+                  <strong>Failed to load directory</strong>
+                </p>
+                <p style={{ marginTop: 8 }}>{error}</p>
+                <p style={{ marginTop: 16, fontSize: 13, color: 'var(--text-dim)' }}>
+                  If you see a CORS error, serve this HTML from the same server
+                  <br />
+                  or configure the server to allow cross-origin requests.
+                </p>
+                <p style={{ marginTop: 12 }}>
+                  <button
+                    onClick={() => navigate(currentPath)}
+                    style={{
+                      background: 'var(--accent)',
+                      color: '#fff',
+                      border: 'none',
+                      padding: '8px 20px',
+                      borderRadius: 6,
+                      cursor: 'pointer',
+                      fontSize: 14,
+                    }}
+                  >
+                    Retry
+                  </button>
+                </p>
+              </div>
+            </div>
+          ) : (
+            <FileList
+              items={filteredItems}
+              viewMode={viewMode}
+              currentPath={currentPath}
+              sessionStats={sessionStats}
+              onNavigate={navigate}
+              onOpenFile={openFile}
+            />
+          )}
+        </div>
       </div>
 
       <Modal

@@ -49,8 +49,7 @@ export function processSessionBalls(csvData, sessionName) {
     }
   });
 
-  const avgRelSpdRaw = countReleaseSpd > 0 ? totalReleaseSpd / countReleaseSpd : NaN;
-  const avgRelSpd = !isNaN(avgRelSpdRaw) ? avgRelSpdRaw * 1.05 : NaN;
+  const avgRelSpd = countReleaseSpd > 0 ? totalReleaseSpd / countReleaseSpd : NaN;
   const avgCfgSpd = countConfigSpd > 0 ? totalConfigSpd / countConfigSpd : NaN;
   const avgCfgX = countConfig > 0 ? totalConfigXcm / countConfig : NaN;
   const avgCfgY = countConfig > 0 ? totalConfigYcm / countConfig : NaN;
@@ -216,6 +215,63 @@ export function generateBulkReportCSV(bulkCsvFiles) {
   });
 
   return reportRows.join('\n');
+}
+
+// One row per ball for every session in the period (Session Report screen).
+export function generatePeriodReportCSV(sessions) {
+  const time = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Kolkata',
+    dateStyle: 'short',
+    timeStyle: 'medium',
+  });
+  const fixed = (v, digits = 0) => (v === null || v === undefined ? '' : v.toFixed(digits));
+  const impact = {
+    hit: 'bat contact',
+    hit_no_launch: 'bat contact',
+    no_contact: 'no contact',
+    untracked: 'not tracked',
+  };
+  const columns = [
+    ['Time', (s, b) => time.format(new Date(b.t * 1000))],
+    ['Player', (s) => s.player],
+    ['Session', (s) => s.name],
+    ['Session ID', (s) => s.id],
+    ['Ball', (s, b) => b.ball],
+    ['To check', (s, b) => b.issues.map(([, text]) => text).join('; ')],
+    ['Set speed (km/h)', (s, b) => fixed(b.set_speed)],
+    ['Actual speed (km/h)', (s, b) => fixed(b.speed, 1)],
+    ['Speed difference (km/h)', (s, b) => fixed(b.speed_diff, 1)],
+    ['Selected line (cm)', (s, b) => fixed(b.target_line)],
+    ['Actual line (cm)', (s, b) => fixed(b.line)],
+    ['Line difference (cm)', (s, b) => fixed(b.line_diff)],
+    ['Selected length (cm)', (s, b) => fixed(b.target_length)],
+    ['Actual length (cm)', (s, b) => fixed(b.length)],
+    ['Length difference (cm)', (s, b) => fixed(b.length_diff)],
+    ['Tracked before hit (%)', (s, b) => fixed(b.before_pct)],
+    ['Frames tracked after hit', (s, b) => (impact[b.impact] === 'bat contact' ? b.after_frames : '')],
+    ['Impact', (s, b) => impact[b.impact]],
+    ['Speed off bat (km/h)', (s, b) => fixed(b.launch_speed, 1)],
+    ['Launch angle (deg)', (s, b) => fixed(b.launch_angle, 1)],
+    ['Runs', (s, b) => b.runs],
+    ['Out', (s, b) => (b.out ? b.dismissal || 'out' : '')],
+    ['Game', (s, b) => b.game_info?.name],
+    ['Difficulty', (s, b) => b.game_info?.difficulty],
+    ['Called target', (s, b) => b.game_info?.called_text],
+    ['Game result', (s, b) => b.game_info?.result],
+    ['Success', (s, b) => ({ true: 'Yes', false: 'No' })[b.game_info?.success]],
+    ['Points', (s, b) => b.game_info?.points],
+    ['Running total (m)', (s, b) => b.game_info?.total_m],
+    ['Video', (s, b) => b.video],
+  ];
+  const cell = (value) => {
+    let text = value === null || value === undefined ? '' : String(value);
+    // A name typed as "=..." must not run as a formula in Excel; plain negative numbers are fine.
+    if (/^[=+@\-\t\r]/.test(text) && isNaN(Number(text))) text = "'" + text;
+    return /[",\n\r]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+  };
+  const rows = [columns.map(([name]) => cell(name))];
+  sessions.forEach((s) => s.balls.forEach((b) => rows.push(columns.map(([, get]) => cell(get(s, b))))));
+  return rows.map((row) => row.join(',')).join('\n');
 }
 
 export function downloadCSV(content, filename) {

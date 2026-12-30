@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Target, ArrowLeft, Home, ArrowRight, Search, Upload, Files } from 'lucide-react';
+import { Target, ArrowLeft, Home, ArrowRight, Search, Upload, Files, ClipboardList } from 'lucide-react';
 
 export default function Header({
   currentPath,
@@ -9,6 +9,8 @@ export default function Header({
   onSearchChange,
   onCsvUpload,
   onBulkUpload,
+  reportOpen,
+  onToggleReport,
 }) {
   const inputRef = useRef(null);
 
@@ -63,6 +65,14 @@ export default function Header({
           onChange={(e) => onSearchChange(e.target.value)}
         />
       </div>
+      <button
+        className={`upload-csv-btn ${reportOpen ? 'active' : ''}`}
+        onClick={onToggleReport}
+        aria-pressed={reportOpen}
+        title="Summary of every session for a day, a week or any period"
+      >
+        <ClipboardList size={16} /> Session Report
+      </button>
       <button
         className="upload-csv-btn"
         onClick={() => document.getElementById('csvUploadInput').click()}

@@ -1,4 +1,6 @@
 export const SERVER = 'http://192.168.1.86:6060';
+// Session summaries for any period (session-summary service on the lane PC).
+export const REPORT_API = 'http://192.168.1.86:8091/api/summary';
 
 export const EXT_MAP = {
   image: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'ico', 'tiff'],

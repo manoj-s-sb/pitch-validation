@@ -1,0 +1,251 @@
+/* Session report: summary of every session in a period */
+.session-report {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 24px 32px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.session-report h1 {
+  font-size: 22px;
+  font-weight: 600;
+}
+.session-report h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.sr-dim {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.sr-note {
+  margin-top: -8px;
+}
+.sr-bar,
+.sr-title,
+.sr-actions,
+.sr-chips,
+.sr-custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sr-bar,
+.sr-title {
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.sr-custom label {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.sr-custom input {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-solid);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.upload-csv-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.sr-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.sr-tile,
+.sr-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 20px;
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+.session-report .sr-tile h2 {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.sr-value {
+  font-size: 28px;
+  font-weight: 700;
+  margin: 4px 0;
+}
+.sr-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+}
+
+.sr-checks {
+  margin-top: 12px;
+}
+.sr-check {
+  display: grid;
+  grid-template-columns: auto minmax(180px, 1fr) minmax(0, 2fr) 14px;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 8px;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  color: var(--text);
+  background: none;
+  border: none;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+}
+.sr-check:hover {
+  background: var(--surface2);
+}
+.sr-check-time {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.sr-check-open {
+  color: var(--accent);
+}
+.sr-issue {
+  display: inline-block;
+  margin: 2px 6px 2px 0;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--surface2);
+  color: var(--text);
+}
+.sr-issue.sr-scoring,
+.sr-issue.sr-tracking,
+.sr-issue.sr-impact {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.sr-issue.sr-speed {
+  background: #fef3c7;
+  color: #92400e;
+}
+.sr-more,
+.sr-link {
+  font: inherit;
+  color: var(--accent);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+}
+.sr-more {
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sr-link svg {
+  vertical-align: -2px;
+}
+.session-report button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.sr-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 20px 24px;
+}
+.sr-game {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sr-game-name {
+  font-weight: 600;
+}
+.sr-game-main {
+  font-size: 14px;
+}
+.sr-game summary {
+  font-size: 13px;
+  color: var(--accent);
+  cursor: pointer;
+}
+.sr-mini {
+  font-size: 13px;
+  margin-top: 4px;
+}
+.sr-mini td {
+  padding: 2px 16px 2px 0;
+}
+
+.session-report .param-table-wrap {
+  overflow-x: auto;
+}
+.session-report .param-table td,
+.session-report .param-table th {
+  text-align: left;
+  white-space: nowrap;
+}
+.session-report .param-table td.sr-wrap {
+  white-space: normal;
+  min-width: 180px;
+}
+.sr-sessions > tbody > tr:not(.sr-open-row),
+.sr-balls > tbody > tr {
+  cursor: pointer;
+}
+.session-report .param-table td.sr-bad {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .session-report {
+    padding: 16px 12px 32px;
+  }
+  .header .upload-csv-btn {
+    order: 4;
+  }
+  .sr-check {
+    grid-template-columns: auto 1fr;
+    gap: 4px 12px;
+  }
+  .sr-check-issues {
+    grid-column: 1 / -1;
+  }
+  .sr-check-open {
+    display: none;
+  }
+}
+
+@media print {
+  body {
+    background: none;
+  }
+  .header,
+  .sr-bar,
+  .sr-actions,
+  .sr-more,
+  .sr-check-open,
+  .modal-overlay {
+    display: none !important;
+  }
+  .session-report {
+    padding: 0;
+    max-width: none;
+  }
+  .sr-tile,
+  .sr-check,
+  .sr-game,
+  .sr-sessions tr {
+    break-inside: avoid;
+  }
+}
