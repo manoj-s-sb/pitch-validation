@@ -132,6 +132,21 @@ function findGateTargets(ball, gameKey, gateCols) {
   return out;
 }
 
+// Default selectable bounds (per the main app; lane API would override per speed).
+const PITCH_BOUNDS = { xStart: 10, xEnd: 290, yStart: 8, yEnd: 80 };
+
+// Clamp a marker's render position so its body stays inside the box (main-app parity).
+// Returns { left, top } in percent. Buffers: 9% half-width, 5% half-height.
+function constrainMarker(x, y) {
+  const left = PITCH_BOUNDS.xStart / 3;
+  const width = (PITCH_BOUNDS.xEnd - PITCH_BOUNDS.xStart) / 3;
+  const top = PITCH_BOUNDS.yStart;
+  const height = PITCH_BOUNDS.yEnd - PITCH_BOUNDS.yStart;
+  const cx = Math.min(Math.max(x / 3, left + 9), left + width - 9);
+  const cy = Math.min(Math.max(y, top + 5), top + height - 5);
+  return { left: cx, top: cy };
+}
+
 function showCopyToast(msg) {
   const existing = document.querySelector('.copy-toast-global');
   if (existing) existing.remove();
@@ -719,8 +734,8 @@ export default function PitchMapping({ csvText, scoringCsvText, initialIndex = n
                   <div
                     className={`pitch-ball-dot config-ball ${isSelected ? 'selected' : ''}`}
                     style={{
-                      left: `${ball.x / 3}%`,
-                      top: `${ball.y}%`,
+                      left: `${constrainMarker(ball.x, ball.y).left}%`,
+                      top: `${constrainMarker(ball.x, ball.y).top}%`,
                       display: showConfig ? '' : 'none',
                     }}
                     onClick={() => handleSelectBall(ball.index)}
@@ -757,8 +772,8 @@ export default function PitchMapping({ csvText, scoringCsvText, initialIndex = n
             <div
               className="pitch-ball-dot config-ball selected"
               style={{
-                left: `${balls[0].x / 3}%`,
-                top: `${balls[0].y}%`,
+                left: `${constrainMarker(balls[0].x, balls[0].y).left}%`,
+                top: `${constrainMarker(balls[0].x, balls[0].y).top}%`,
               }}
             >
               <span className="cfg-corner tl" />
@@ -775,7 +790,7 @@ export default function PitchMapping({ csvText, scoringCsvText, initialIndex = n
             <div
               key={`${t.gate}-${i}`}
               className="pitch-ball-dot config-ball selected pitch-target"
-              style={{ left: `${t.x / 3}%`, top: `${t.y}%` }}
+              style={{ left: `${constrainMarker(t.x, t.y).left}%`, top: `${constrainMarker(t.x, t.y).top}%` }}
             >
               <span className="cfg-corner tl" />
               <span className="cfg-corner tr" />
