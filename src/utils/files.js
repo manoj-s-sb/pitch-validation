@@ -1,7 +1,36 @@
-export const SERVER = 'https://stancebeam.tail784deb.ts.net';
+// The lane PC can be reached two ways: over Tailscale from anywhere, or directly on the office network.
+const TAILSCALE = {
+  files: 'https://stancebeam.tail784deb.ts.net',
+  summary: 'https://stancebeam.tail784deb.ts.net:8443',
+};
+const OFFICE = { files: 'http://192.168.1.86:6060', summary: 'http://192.168.1.86:8091' };
+
+export let SERVER;
 // Session summaries for any period (session-summary service on the lane PC).
-export const REPORT_API = 'https://stancebeam.tail784deb.ts.net:8443/api/summary';
-export const LAST_PLAYED_API = 'https://stancebeam.tail784deb.ts.net:8443/api/last-played';
+export let REPORT_API;
+export let LAST_PLAYED_API;
+
+function setAddress({ files, summary }) {
+  SERVER = files;
+  REPORT_API = `${summary}/api/summary`;
+  LAST_PLAYED_API = `${summary}/api/last-played`;
+}
+setAddress(TAILSCALE);
+
+// Use whichever address answers first. Call before rendering the app. The wait is long because
+// Chrome may hold the request until the viewer allows local network access.
+export async function connectToLanePC() {
+  const check = async (address) => {
+    const resp = await fetch(`${address.files}/`, { signal: AbortSignal.timeout(30000) });
+    if (!resp.ok || !(await resp.text()).includes('Index of')) throw new Error('Not the lane PC');
+    return address;
+  };
+  try {
+    setAddress(await Promise.any([check(TAILSCALE), check(OFFICE)]));
+  } catch {
+    // Neither answered: keep the Tailscale address, and the app shows its usual error.
+  }
+}
 
 export const EXT_MAP = {
   image: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'ico', 'tiff'],
