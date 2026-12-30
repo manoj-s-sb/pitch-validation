@@ -78,6 +78,32 @@
   font-weight: 700;
   margin: 4px 0;
 }
+.sr-stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 16px 24px;
+}
+.sr-stage h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.sr-value span {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-dim);
+}
+button.sr-issue {
+  font-family: inherit;
+  border: none;
+  cursor: pointer;
+}
+.sr-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  gap: 20px;
+  align-items: start;
+}
 .sr-card-head {
   display: flex;
   flex-wrap: wrap;
@@ -125,12 +151,16 @@
   background: var(--surface2);
   color: var(--text);
 }
-.sr-issue.sr-scoring,
+.sr-issue.sr-failed,
 .sr-issue.sr-tracking,
-.sr-issue.sr-impact {
+.sr-issue.sr-smoothing,
+.sr-issue.sr-simulation,
+.sr-issue.sr-scoring,
+.sr-issue.sr-video {
   background: #fee2e2;
   color: #991b1b;
 }
+.sr-issue.sr-slow,
 .sr-issue.sr-speed {
   background: #fef3c7;
   color: #92400e;

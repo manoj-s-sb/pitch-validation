@@ -231,6 +231,17 @@ export function generatePeriodReportCSV(sessions) {
     no_contact: 'no contact',
     untracked: 'not tracked',
   };
+  const states = {
+    ok: 'OK',
+    not_needed: 'not needed',
+    not_reached: 'not reached',
+    not_known: 'not known',
+    off: 'scoring off',
+  };
+  const stage = (b, key) => {
+    const [state, why] = b.stages[key];
+    return states[state] ?? `${state === 'failed' ? 'FAILED' : 'LOOKS WRONG'}: ${why}`;
+  };
   const columns = [
     ['Time', (s, b) => time.format(new Date(b.t * 1000))],
     ['Player', (s) => s.player],
@@ -247,8 +258,14 @@ export function generatePeriodReportCSV(sessions) {
     ['Selected length (cm)', (s, b) => fixed(b.target_length)],
     ['Actual length (cm)', (s, b) => fixed(b.length)],
     ['Length difference (cm)', (s, b) => fixed(b.length_diff)],
-    ['Tracked before hit (%)', (s, b) => fixed(b.before_pct)],
-    ['Frames tracked after hit', (s, b) => (impact[b.impact] === 'bat contact' ? b.after_frames : '')],
+    ['Tracking', (s, b) => stage(b, 'tracking')],
+    ['Smoothing', (s, b) => stage(b, 'smoothing')],
+    ['After-impact simulation', (s, b) => stage(b, 'simulation')],
+    ['Scoring', (s, b) => stage(b, 'scoring')],
+    ['3D video', (s, b) => stage(b, 'video')],
+    ['Time to result (s)', (s, b) => fixed(b.process_s, 1)],
+    ['Wheel speed set (rpm)', (s, b) => fixed(b.rpm_set)],
+    ['Wheel speed read (rpm)', (s, b) => fixed(b.rpm_read)],
     ['Impact', (s, b) => impact[b.impact]],
     ['Speed off bat (km/h)', (s, b) => fixed(b.launch_speed, 1)],
     ['Launch angle (deg)', (s, b) => fixed(b.launch_angle, 1)],

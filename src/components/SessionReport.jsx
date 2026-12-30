@@ -13,11 +13,14 @@ const RANGES = [
   ['30d', 'Last 30 days'],
 ];
 
-// Order = most serious first. The service puts one of these kinds on every issue.
+// In pipeline order, then the machine's accuracy. The service puts one of these kinds on every issue.
 const KINDS = [
-  ['scoring', 'Scoring'],
   ['tracking', 'Tracking'],
-  ['impact', 'Impact'],
+  ['smoothing', 'Smoothing'],
+  ['simulation', 'Simulation'],
+  ['scoring', 'Scoring'],
+  ['video', '3D video'],
+  ['slow', 'Slow'],
   ['speed', 'Speed'],
   ['area', 'Area'],
 ];
@@ -51,56 +54,160 @@ function toast(message) {
 }
 
 function tilesFor(stats, limits) {
-  const { speed, area, tracking, impact, scoring } = stats;
+  const { speed, area, impact, scoring, time } = stats;
   const fast = speed.diff > 0 ? 'fast' : 'slow';
   return [
     {
-      title: 'Set vs actual speed',
-      value: speed.n ? `${signed(speed.diff, 1)} km/h` : '–',
+      title: 'Set vs calculated speed',
+      value: speed.n ? percent(speed.ok, speed.n) : '–',
       notes: speed.n
         ? [
-            `typical ball${Math.abs(speed.diff) >= 0.5 ? `, too ${fast}` : ''}`,
-            `${percent(speed.ok, speed.n)} within ${limits.speed} km/h`,
+            `within ${limits.speed} km/h (${speed.ok} of ${speed.n})`,
+            `typical ball ${signed(speed.diff, 1)} km/h${Math.abs(speed.diff) >= 0.5 ? `, too ${fast}` : ''}`,
           ]
         : ['No balls to compare'],
     },
     {
-      title: 'Selected area vs pitching',
+      title: 'Landed in the selected area',
       value: area.n ? percent(area.ok, area.n) : '–',
       notes: area.n
         ? [
-            `landed in the area (${area.ok} of ${area.n})`,
-            `typical miss: line ${round(area.line_miss)} cm, length ${round(area.length_miss)} cm`,
+            `${area.ok} of ${area.n}, within ${limits.line} cm line and ${limits.length} cm length`,
+            `line right ${percent(area.line_ok, area.n)}, length right ${percent(area.length_ok, area.n)}`,
           ]
         : ['No balls to compare'],
     },
     {
-      title: 'Ball tracking',
-      value: tracking.before_pct === null ? '–' : `${Math.round(tracking.before_pct)}%`,
-      notes: [
-        'of frames seen before the hit',
-        tracking.hits ? `${tracking.after_ok} of ${tracking.hits} hits followed after` : 'No hits to follow',
-        tracking.failed ? `${plural(tracking.failed, 'ball')} not tracked` : null,
-      ],
+      title: 'Time to result',
+      value: time.n ? `${time.typical.toFixed(1)} s` : '–',
+      notes: time.n
+        ? [
+            `typical, slowest ${round(time.slowest)} s`,
+            time.late ? `${plural(time.late, 'ball')} too late to be scored` : null,
+          ]
+        : [],
     },
     {
-      title: 'Impact detection',
-      value: impact.hit,
-      notes: [
-        `bat contacts, ${impact.no_contact} no contact`,
-        impact.launch_speed === null ? null : `typical ${round(impact.launch_speed)} km/h off the bat`,
-      ],
-    },
-    {
-      title: 'Scoring',
+      title: 'Score',
       value: scoring.match_balls ? `${scoring.runs}/${scoring.wickets}` : plural(scoring.game_balls, 'ball'),
       notes: [
         scoring.match_balls ? `off ${plural(scoring.match_balls, 'match ball')}` : 'in games and challenges',
         scoring.match_balls && scoring.game_balls ? `${plural(scoring.game_balls, 'game ball')} scored` : null,
-        scoring.unscored ? `${plural(scoring.unscored, 'ball')} without a score` : null,
+        `${impact.hit} hit, ${impact.no_contact} missed`,
       ],
     },
   ];
+}
+
+function Pipeline({ stats, onShow }) {
+  return (
+    <section className="sr-card">
+      <div className="sr-card-head">
+        <h2>Pipeline</h2>
+        <span className="sr-dim">Balls that made it through each step. Click a failure to see which balls</span>
+      </div>
+      <div className="sr-stages">
+        {stats.pipeline.map((stage) => {
+          const bad = [
+            stage.failed ? `${stage.failed} failed` : null,
+            stage.doubtful ? `${stage.doubtful} ${stage.doubtful === 1 ? 'looks' : 'look'} wrong` : null,
+          ].filter(Boolean);
+          return (
+            <div className="sr-stage" key={stage.key}>
+              <h3>{stage.name}</h3>
+              <div className="sr-value">
+                {stage.of ? stage.ok : '–'}
+                {stage.of > 0 && <span> of {stage.of}</span>}
+              </div>
+              {bad.length > 0 && (
+                <button className="sr-issue sr-failed" onClick={() => onShow(stage.key)}>
+                  {bad.join(', ')}
+                </button>
+              )}
+              {stage.of > 0 && bad.length === 0 && <div className="sr-dim">No failures</div>}
+              {stage.not_needed > 0 && <div className="sr-dim">{stage.not_needed} missed, nothing to simulate</div>}
+              {stage.off > 0 && <div className="sr-dim">{plural(stage.off, 'ball')} with scoring off</div>}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function Accuracy({ stats, limits }) {
+  const { speed, area } = stats;
+  if (!speed.n && !area.n) return null;
+  return (
+    <div className="sr-pair">
+      {speed.n > 0 && (
+        <section className="sr-card">
+          <div className="sr-card-head">
+            <h2>Speed at each setting</h2>
+          </div>
+          <div className="param-table-wrap">
+            <table className="param-table">
+              <thead>
+                <tr>
+                  <th>Set km/h</th>
+                  <th>Balls</th>
+                  <th>Calculated</th>
+                  <th>Range</th>
+                  <th>Within {limits.speed}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {speed.by_set.map(([set, n, typical, low, high], i) => (
+                  <tr key={set}>
+                    <td>{round(set)}</td>
+                    <td>{n}</td>
+                    <td className={Math.abs(typical - set) > limits.speed ? 'sr-bad' : ''}>{round(typical)}</td>
+                    <td>
+                      {round(low)}–{round(high)}
+                    </td>
+                    <td>{percent(speed.ok_by_set[i], n)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+      {area.n > 0 && (
+        <section className="sr-card">
+          <div className="sr-card-head">
+            <h2>Landing at each length</h2>
+          </div>
+          <div className="param-table-wrap">
+            <table className="param-table">
+              <thead>
+                <tr>
+                  <th>Aimed at</th>
+                  <th>Balls</th>
+                  <th>In area</th>
+                  <th>Typical length</th>
+                  <th>Typical line</th>
+                </tr>
+              </thead>
+              <tbody>
+                {area.by_length.map(([metres, n, ok, line, length]) => (
+                  <tr key={metres}>
+                    <td>{metres} m</td>
+                    <td>{n}</td>
+                    <td>{percent(ok, n)}</td>
+                    <td className={Math.abs(length) > limits.length ? 'sr-bad' : ''}>
+                      {round(Math.abs(length))} cm {length > 0 ? 'short' : 'full'}
+                    </td>
+                    <td className={line > limits.line ? 'sr-bad' : ''}>{round(line)} cm off</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </div>
+  );
 }
 
 function outcome(ball) {
@@ -120,8 +227,7 @@ function Issues({ issues }) {
   ));
 }
 
-function BallsToCheck({ sessions, manyDays, onOpenBall }) {
-  const [kind, setKind] = useState('all');
+function BallsToCheck({ sessions, manyDays, onOpenBall, kind, setKind, cardRef }) {
   const [showAll, setShowAll] = useState(false);
 
   const flagged = useMemo(() => {
@@ -141,7 +247,7 @@ function BallsToCheck({ sessions, manyDays, onOpenBall }) {
   ].filter(([k, , n]) => k === 'all' || n > 0);
 
   return (
-    <section className="sr-card">
+    <section className="sr-card" ref={cardRef}>
       <div className="sr-card-head">
         <h2>Balls to check</h2>
         <span className="sr-dim">Click a ball to open its pitch map and video</span>
@@ -370,7 +476,9 @@ export default function SessionReport({ onOpenBall }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [kind, setKind] = useState('all');
   const latest = useRef(0);
+  const checks = useRef(null);
 
   const load = useCallback(async (params) => {
     const request = ++latest.current;
@@ -378,7 +486,9 @@ export default function SessionReport({ onOpenBall }) {
     setError(null);
     try {
       const resp = await axios.get(REPORT_API, { params, timeout: 60000 });
-      if (request === latest.current) setData(resp.data);
+      if (request !== latest.current) return;
+      setData(resp.data);
+      setKind('all');
     } catch (err) {
       if (request !== latest.current) return;
       setData(null);
@@ -405,6 +515,11 @@ export default function SessionReport({ onOpenBall }) {
     e.preventDefault();
     setRange('custom');
     load({ ...(custom.from && { from: custom.from }), ...(custom.to && { to: custom.to }) });
+  };
+
+  const showBalls = (stage) => {
+    setKind(stage);
+    checks.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const copyMessage = async () => {
@@ -505,6 +620,7 @@ export default function SessionReport({ onOpenBall }) {
             </div>
           </div>
 
+          <Pipeline stats={data.stats} onShow={showBalls} />
           <div className="sr-tiles">
             {tilesFor(data.stats, data.limits).map((t) => (
               <div className="sr-tile" key={t.title}>
@@ -525,7 +641,16 @@ export default function SessionReport({ onOpenBall }) {
             </p>
           )}
 
-          <BallsToCheck key={data.generated} sessions={data.sessions} manyDays={manyDays} onOpenBall={onOpenBall} />
+          <Accuracy stats={data.stats} limits={data.limits} />
+          <BallsToCheck
+            key={data.generated}
+            sessions={data.sessions}
+            manyDays={manyDays}
+            onOpenBall={onOpenBall}
+            kind={kind}
+            setKind={setKind}
+            cardRef={checks}
+          />
           <Games games={data.games} />
           <Sessions sessions={data.sessions} manyDays={manyDays} onOpenBall={onOpenBall} />
         </>
